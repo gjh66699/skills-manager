@@ -420,6 +420,38 @@ TOOLS = [
 
     T("git_ignore_broken",
       "清理 git 里残留的死链记录（文件已不在磁盘上）。"),
+
+    # ---------- 挂载策略 / 上下文预算 / Profile 落地 ----------
+    T("mount_strategies",
+      "查看所有 Agent 的挂载策略矩阵（只读）：逐个 junction / 实体复制 / 整目录链接 / 无，"
+      "是否支持原生 config_filter（skills.json 等）与项目级配置，以及辅助技能目录与配置文件来源。"),
+
+    T("context_budget",
+      "审计各 Agent 原生上下文常驻注入预算（只读，估算区间）：可见技能清单（name+path+description）、"
+      "插件技能、MCP 工具 schema 体积，按 15k/18k/20k 阈值分级。可按 agent 只看一个。",
+      {"agent": {"type": "string", "description": "只看某个 agent，可选"}}),
+
+    T("apply_profile",
+      "把项目 Profile 或全局核心基线（core-global）收敛到指定 Agent。默认 dry_run=true 只返回计划、"
+      "不动磁盘；dry_run=false 且 confirm=true 才执行（写前自动备份）。",
+      {"profile": {"type": "string", "description": "core-global 或项目 id"},
+       "agents": {"type": "array", "items": {"type": "string"},
+                  "description": "目标 agent 列表，默认全部启用"},
+       "dry_run": {"type": "boolean", "description": "默认 true，仅预览"},
+       "confirm": {"type": "boolean", "description": "真实执行需 true"}}),
+
+    T("sync_global_core",
+      "把全局核心基线（core-global：通用高频技能，天然排除 project-only）同步到全部启用 Agent。"
+      "默认 dry_run=true 预览；dry_run=false 且 confirm=true 才执行。",
+      {"agents": {"type": "array", "items": {"type": "string"}},
+       "dry_run": {"type": "boolean"}, "confirm": {"type": "boolean"}}),
+
+    T("export_project_config",
+      "从项目 Profile 生成各 Agent 支持的项目级配置（.agents/skills 目录联接、.agents/skills.json、"
+      "项目 settings）。默认 dry_run=true 预览；confirm=true 才写盘（写前备份）。",
+      {"project": {"type": "string", "description": "项目 id"},
+       "dry_run": {"type": "boolean"}, "confirm": {"type": "boolean"}},
+      ["project"]),
 ]
 
 # ---------------------------------------------------------------- 工具行为标注
@@ -461,6 +493,8 @@ _TOOL_ANN = {
     "verify_project_effect":   (True, False, True, False),
     "check_updates":           (True, False, True, False),
     "check_upstream_updates":  (True, False, True, True),
+    "mount_strategies":        (True, False, True, False),
+    "context_budget":          (True, False, True, False),
 
     # ---- 元数据写入：只改 D:\devtool-hub\catalog.json，不动技能文件 ----
     "set_skill_metadata":      (False, False, True, False),
@@ -492,6 +526,9 @@ _TOOL_ANN = {
     "git_ignore_broken":   (False, True,  True,  False),
     "remove_project_profile": (False, True, True, False),
     "rollback_catalog":    (False, True,  True,  False),
+    "apply_profile":       (False, True,  False, False),
+    "sync_global_core":    (False, True,  False, False),
+    "export_project_config": (False, True, False, False),
 
     # ---- 涉及网络：会跟 GitHub 通信 ----
     "git_backup":          (False, False, False, True),
@@ -521,6 +558,7 @@ MCP_WRITE_TOOLS = frozenset({
     "agent_add", "agent_remove", "agents_reset", "agent_cleanup",
     "set_skill_metadata", "set_project_profile", "remove_project_profile",
     "import_project_profile", "rollback_catalog", "backfill_metadata",
+    "apply_profile", "sync_global_core", "export_project_config",
 })
 
 
@@ -706,13 +744,68 @@ def do_set_agent_skills(a):
 
 def do_mcp_list(_):
     s = hub.scan()
+    try:
+        import mcp_audit
+        ma = mcp_audit.summary(s)
+        audit_by_srv = {r["server"]: r for r in ma.get("servers") or []}
+    except Exception:
+        audit_by_srv, ma = {}, {}
     out = []
     for srv, per in sorted(s["mcp"].items(), key=lambda x: -len(x[1])):
         cfgs = {ag: e[0]["cfg"] for ag, e in per.items()}
         uniq = {json.dumps(c, sort_keys=True, ensure_ascii=False) for c in cfgs.values()}
-        out.append({"server": srv, "agent 数": len(per), "分布": sorted(per.keys()),
-                    "配置一致": len(uniq) == 1, "配置版本数": len(uniq)})
-    return {"server 总数": len(out), "server": out}
+        row = {"server": srv, "agent 数": len(per), "分布": sorted(per.keys()),
+               "配置一致": len(uniq) == 1, "配置版本数": len(uniq)}
+        ar = audit_by_srv.get(srv)
+        if ar:
+            sb = ar.get("schema_bytes")
+            row.update({
+                "工具数": ar.get("tools"),
+                "schema_KB": round(sb / 1024, 1) if sb else None,
+                "体积级别": ar.get("level"),
+                "探测": "ok" if ar.get("ok") else (ar.get("error") or "未探测"),
+                "估算tokens": ([ar.get("token_est_low"), ar.get("token_est_high")]
+                             if ar.get("ok") else None),
+            })
+        out.append(row)
+    return {"server 总数": len(out), "server": out,
+            "schema_audit": {
+                "cache_present": bool(ma.get("cache_present")),
+                "generated": ma.get("generated"),
+                "note": "工具数与 schema 体积来自 `python mcp_audit.py --probe` 的缓存；"
+                        "本工具只读缓存，不启动子进程、不改任何 MCP 配置。",
+            }}
+
+
+def do_mount_strategies(_):
+    import mount_strategies as ms
+    rows = ms.strategy_matrix()
+    return {"agents": rows, "count": len(rows),
+            "note": "strategy: per_skill_junction / copy_mount / whole_dir_link / none；"
+                    "config_filter 是可选的原生过滤方言；所有写操作默认 dry-run。"}
+
+
+def do_context_budget(a):
+    import budget
+    return budget.audit(agent=a.get("agent") or "")
+
+
+def do_apply_profile(a):
+    import profiles
+    return profiles.apply_profile(a)
+
+
+def do_sync_global_core(a):
+    import profiles
+    payload = dict(a or {})
+    payload["profile"] = "core-global"
+    return profiles.apply_profile(payload)
+
+
+def do_export_project_config(a):
+    import profiles
+    return profiles.export_project_config(a["project"], dry_run=a.get("dry_run", True),
+                                          confirm=a.get("confirm") is True)
 
 
 def do_mcp_sync(a):
@@ -1025,6 +1118,12 @@ HANDLERS = {
     # Git
     "git_init": do_git_init, "git_set_remote": do_git_set_remote,
     "git_pull": do_git_pull, "git_ignore_broken": do_git_ignore_broken,
+    # 挂载策略 / 上下文预算 / Profile 落地
+    "mount_strategies": do_mount_strategies,
+    "context_budget": do_context_budget,
+    "apply_profile": do_apply_profile,
+    "sync_global_core": do_sync_global_core,
+    "export_project_config": do_export_project_config,
 }
 
 

@@ -49,6 +49,8 @@ READONLY_CALLS = {
     "diagnose": {},
     "scan_path": {"path": str(hub.HUB_DIR / "docs")},
     "mcp_list": {},
+    "mount_strategies": {},
+    "context_budget": {},
     "agent_probe": {"root": str(hub.HOME / ".dsh")},
     "git_status": {},
 }

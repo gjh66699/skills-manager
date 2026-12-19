@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/)
 [![Zero deps](https://img.shields.io/badge/dependencies-zero-success.svg)]()
-[![MCP](https://img.shields.io/badge/MCP-59_tools-8b5cf6.svg)]()
+[![MCP](https://img.shields.io/badge/MCP-64_tools-8b5cf6.svg)]()
 [![test](https://github.com/gjh66699/skills-manager/actions/workflows/test.yml/badge.svg)](https://github.com/gjh66699/skills-manager/actions/workflows/test.yml)
 [![Stars](https://img.shields.io/github/stars/gjh66699/skills-manager?style=social)](https://github.com/gjh66699/skills-manager/stargazers)
 
@@ -76,7 +76,7 @@ Install once. Every agent sees it instantly.
 
 <img src="docs/mcp.png" width="100%" alt="MCP deployment matrix">
 
-**MCP server — 59 tools**
+**MCP server — 64 tools**
 
 Let your agent manage everything by itself. No dashboard needed, no HTTP service required — it imports `hub.py` directly.
 
@@ -118,7 +118,7 @@ python hub.py --port 8899 --central "D:\my-skills"
 
 Every tool declares MCP `annotations` (`readOnlyHint` / `destructiveHint` / `idempotentHint` / `openWorldHint`),
 so an agent can tell a query from an irreversible write before calling it:
-**30 read-only · 15 destructive · 4 networked · 10 additive**.
+**32 read-only · 18 destructive · 4 networked · 10 additive**.
 
 ```bash
 python -m unittest discover -s tests -v    # self-check the tool schema
@@ -137,6 +137,8 @@ python -m unittest discover -s tests -v    # self-check the tool schema
 | Governance | `validate_skill` `detect_duplicates` `check_dependencies` `check_compatibility` `set_skill_metadata` `detect_conflicts` `backfill_metadata` `metadata_coverage` `verify_project_effect` `check_updates` `check_upstream_updates` |
 | Project profiles | `list_projects` `get_project_profile` `set_project_profile` `remove_project_profile` `export_project_profile` `import_project_profile` `recommend_skills_for_project` |
 | Catalog backups | `list_catalog_backups` `verify_catalog_backup` `rollback_catalog` |
+| Mount strategies & budget | `mount_strategies` `context_budget` |
+| Global core & profile apply | `apply_profile` `sync_global_core` `export_project_config` |
 
 Destructive tools say so in their description. Deleting a skill **moves it to a trash folder** — never `rm`.
 
@@ -188,6 +190,27 @@ silently opening a write path.
   }
 }
 ```
+
+## Mount strategies & context budget
+
+Every agent gets its own way of limiting which skills it sees — one adapter, no per-agent special cases:
+
+| Strategy | Agents | How it works |
+|---|---|---|
+| `per_skill_junction` | 15 enabled agents (Codex, WorkBuddy, CodeBuddy, …) | add/remove junctions only; never touches real directories or the central library |
+| `copy_mount` | `COPY_MOUNT_AGENTS` (Antigravity) | managed copies; removals move to `backup/<ts>/` for rollback |
+| `whole_dir_link` | agents whose `skills/` is a junction to the central library | reported as `dir-link`; can be narrowed by a native `config_filter` (e.g. Antigravity `skills.json` `include_only` / `exclude`) or switched to per-skill junctions after a `--dry-run` preview |
+| `config_filter` (optional) | Antigravity manifest, Codex `[[skills.config]]`, Claude `skillOverrides`, Copilot `disabledSkills`, OpenCode `permission.skill` | native allow/deny configuration, no file moves |
+
+```bash
+python profiles.py plan                 # dry-run: converge all enabled agents to the Core Global Profile
+python profiles.py export saot          # dry-run: generate project-level configs from a profile
+python budget.py                        # per-agent resident-context estimate (skills + plugins + MCP schemas)
+python mcp_audit.py --probe             # measure MCP tool counts / schema bytes (explicit local probe)
+```
+
+`apply_profile` / `sync_global_core` / `export_project_config` default to `dry_run=true`;
+real writes require `dry_run=false, confirm=true` and are backed up first.
 
 ## Project skill profiles
 
@@ -310,11 +333,11 @@ file can be rolled back. See [docs/MCP-SETUP.md](docs/MCP-SETUP.md) for copy-pas
 - **更新检测** — 本地漂移（content_hash 对比）+ 上游 GitHub commit 比对（`check_updates` / `check_upstream_updates`）
 - **项目技能配置** — 按项目声明技能集合，支持启用/禁用、依赖解析、导入导出、按目录信号推荐
 
-**MCP Server（59 个工具）**
+**MCP Server（64 个工具）**
 
 每个工具都声明了 MCP `annotations`（`readOnlyHint` / `destructiveHint` / `idempotentHint` / `openWorldHint`），
 agent 调用前就能分清哪些是查询、哪些会改磁盘且不可逆：
-**30 个只读 · 15 个破坏性 · 4 个联网 · 10 个只增不改**。
+**32 个只读 · 18 个破坏性 · 4 个联网 · 10 个只增不改**。
 
 ```bash
 python -m unittest discover -s tests -v    # 自检工具定义
@@ -369,7 +392,7 @@ python hub.py --port 8899 --central "D:\my-skills"
 }
 ```
 
-重启 agent 后就能用自然语言管理。共 59 个工具，其中 30 个只读、15 个破坏性、
+重启 agent 后就能用自然语言管理。共 64 个工具，其中 32 个只读、18 个破坏性、
 4 个联网、10 个只增不改。每个工具都带 MCP `annotations`，调用方能在调用前
 分清查询和不可逆写入。
 
@@ -383,7 +406,7 @@ docker run --rm -i skills-manager          # stdio MCP server，直接收发 JSO
 镜像基于 `python:3.12-slim`，只带 MCP 服务端（`mcp_server.py`、`hub.py`、`catalog.py`、`catalog.json`），
 内置一个示例技能在 `/data/skills`；要管真实中心库就把自己的库挂载到 `/data/skills`。
 
-只要读权限的场景用只读适配器（26 个只读工具，任何写工具都不注册，
+只要读权限的场景用只读适配器（28 个只读工具，任何写工具都不注册，
 白名单工具若未标注只读则拒绝启动）：
 
 ```json
@@ -418,6 +441,30 @@ Agent 不该把整个技能库塞进上下文。技能分三层按需返回，�
 
 分类、标签、依赖、上游来源、版本这些逻辑元数据存在 `hub.py` 旁边的 `catalog.json`，
 **不搬动、不复制任何技能目录**。
+
+### 挂载策略与上下文预算
+
+所有 Agent 共用一套「挂载策略适配器」，不为单个 Agent 写死特例：
+
+| 策略 | 适用 Agent | 落地方式 |
+|---|---|---|
+| `per_skill_junction` | 15 个逐个 junction 的启用 Agent | 只增删链接本身，不碰实体目录与中心库 |
+| `copy_mount` | `COPY_MOUNT_AGENTS`（如 Antigravity） | 受管副本；移除时移到 `backup/<ts>/` 可回滚，自定义目录保留 |
+| `whole_dir_link` | skills 目录整体指向中心库的 Agent | 报告为 `dir-link`；优先用原生 `config_filter` 收敛，否则先 `--dry-run` 预览切换为逐技能 junction |
+| `config_filter`（可选） | Antigravity `skills.json`、Codex `[[skills.config]]`、Claude `skillOverrides`、Copilot `disabledSkills`、OpenCode `permission.skill` | 原生白名单/开关，不搬文件 |
+
+**Core Global Profile（core-global）**：27 个通用高频技能组成的全局常驻基线，天然排除 `scope: project-only`；
+不在基线里的技能仍可通过 `skills-manager-readonly` MCP 的 L1/L2/L3 按需读取。
+
+```bash
+python profiles.py plan                 # dry-run：全 Agent 收敛到全局基线的计划
+python profiles.py export saot          # dry-run：从项目 Profile 生成项目级配置
+python budget.py                        # 全 Agent 原生常驻上下文预算估算（技能 + 插件 + MCP schema）
+python mcp_audit.py --probe             # 显式探测本机 MCP 工具数与 schema 体积
+```
+
+`apply_profile` / `sync_global_core` / `export_project_config` 默认 `dry_run=true`，
+真实写盘需要 `dry_run=false, confirm=true`，写前自动备份到 `backup/<ts>/`。
 
 ### 项目技能配置
 

@@ -27,7 +27,7 @@ EXPECTED_ALLOW = {
     "get_skill_instructions", "list_skill_resources", "read_skill_resource",
     "validate_skill", "detect_duplicates", "check_dependencies", "check_compatibility",
     "detect_conflicts", "metadata_coverage", "check_updates",
-    "diagnose", "mcp_list",
+    "diagnose", "mcp_list", "mount_strategies", "context_budget",
     "list_projects", "get_project_profile", "export_project_profile",
     "recommend_skills_for_project", "verify_project_effect",
     "list_catalog_backups", "verify_catalog_backup",

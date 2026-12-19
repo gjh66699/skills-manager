@@ -8,9 +8,11 @@ Skills Manager 只读 MCP 适配器（渐进式加载 + 只读治理查询）
 所有写操作一律不注册。
 
 与 E:\\AgentWorkspace\\Orca\\Setup\\toolhub-readonly.py 的区别：
-- 那份是 Orca 环境里已验收的 4 工具白名单，属于 Orca 配置，不在这里改。
-- 这份多暴露了渐进式加载的读取工具（L2/L3）和只读治理查询，
-  协调者才能真正按需加载技能，而不是只看到名字列表。
+- 那份是 Orca 环境里已验收的只读白名单（当前 10 个工具：hub_overview / list_skills /
+  list_agents / agent_skills / search_skills / get_skill_metadata / get_skill_instructions /
+  list_skill_resources / read_skill_resource / get_project_profile），属于 Orca 配置，不在这里改。
+- 这份（28 个只读工具）在其基础上多暴露了 L3 资源读取、只读治理查询、诊断、
+  上下文预算审计与挂载策略矩阵，协调者可以真正按需加载技能并看清各 Agent 的预算。
 - 两者互不影响；要用哪份由 MCP 配置决定。
 
 最小权限：只放「能读、且不会改任何状态」的工具。
@@ -36,7 +38,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
-ADAPTER_VERSION = "1.2.0"
+ADAPTER_VERSION = "1.3.0"
 
 # 只读白名单：发现 + 加载 + 读取类治理工具，一个写工具都不放
 ALLOW = frozenset({
@@ -49,8 +51,8 @@ ALLOW = frozenset({
     # 只读治理：校验、重复、依赖、兼容性、冲突、覆盖度、本地漂移
     "validate_skill", "detect_duplicates", "check_dependencies", "check_compatibility",
     "detect_conflicts", "metadata_coverage", "check_updates",
-    # 只读诊断：环境问题列表、MCP 配置分布（不返回配置内容）
-    "diagnose", "mcp_list",
+    # 只读诊断：环境问题列表、MCP 配置分布（不返回配置内容）、挂载策略矩阵、上下文预算
+    "diagnose", "mcp_list", "mount_strategies", "context_budget",
     # 项目技能配置（只读部分；Profile 是发现与推荐资源集合，不是能力白名单）
     "list_projects", "get_project_profile", "export_project_profile",
     "recommend_skills_for_project", "verify_project_effect",

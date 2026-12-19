@@ -1254,9 +1254,19 @@ def validate_skill(name: str) -> dict:
         return {"ok": False, "name": d.name, "errors": ["缺少 SKILL.md"]}
 
     try:
-        text = _read_text(md)
+        raw = md.read_bytes()
     except OSError as e:
         return {"ok": False, "name": d.name, "errors": [f"SKILL.md 读取失败: {e}"]}
+    has_bom = raw.startswith(b"\xef\xbb\xbf")
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        try:
+            text = _read_text(md)
+        except OSError as e:
+            return {"ok": False, "name": d.name, "errors": [f"SKILL.md 读取失败: {e}"]}
+    if has_bom:
+        warns.append("SKILL.md 带 UTF-8 BOM（\\ufeff）：部分加载器会把 frontmatter 开头解析坏，建议去掉 BOM")
     fm, body = parse_frontmatter(text)
 
     if not fm:
@@ -1282,7 +1292,12 @@ def validate_skill(name: str) -> dict:
             if len(desc) > SPEC_DESC_MAX:
                 warns.append(f"description {len(desc)} 字符，超过规范建议的 {SPEC_DESC_MAX}")
             if len(desc) > L1_DESC_MAX:
-                info.append(f"description {len(desc)} 字符，L1 发现阶段会裁剪到 {L1_DESC_MAX}")
+                warns.append(f"description {len(desc)} 字符，超过建议精简阈值 {L1_DESC_MAX}"
+                             "（每个 Agent 每次启动都会常驻注入，越短越省上下文；不自动改写）")
+        for extra in ("description_zh", "description_en"):
+            if extra in fm:
+                warns.append(f"存在冗余多语言字段 {extra}（{len(str(fm.get(extra) or ''))} 字符）："
+                             "多数 Agent 只注入 description，这些字段不生效反而占体积（需人工确认后再清理）")
         if "metadata" in fm and not isinstance(fm["metadata"], dict):
             warns.append("metadata 应为键值对象")
 
@@ -1321,7 +1336,7 @@ def validate_skill(name: str) -> dict:
 
 
 def validate_all(limit: int = 100) -> dict:
-    rows, bad = [], 0
+    rows, bad, mismatches = [], 0, []
     names = all_skill_names()
     for nm in names[:limit]:
         r = validate_skill(nm)
@@ -1329,7 +1344,10 @@ def validate_all(limit: int = 100) -> dict:
             bad += 1
             rows.append({"name": nm, "errors": r.get("errors", []),
                          "warnings": r.get("warnings", [])})
-    return {"checked": min(len(names), limit), "with_findings": bad, "findings": rows}
+        if any(w.startswith("frontmatter name") for w in r.get("warnings", [])):
+            mismatches.append(nm)
+    return {"checked": min(len(names), limit), "with_findings": bad, "findings": rows,
+            "name_mismatches": mismatches}
 
 
 # ---------------------------------------------------------------- 去重
@@ -2187,9 +2205,16 @@ def check_upstream_updates(name: str = "", timeout: float = 8.0) -> dict:
 
 # ---------------------------------------------------------------- 元数据补全
 
-# 中心库的 skills-manager.db 属于另一个桌面程序。这里只**读**它做交叉核对，
-# 绝不写入 —— 两套程序各写一份会互相覆盖。
+# 旧第三方桌面版 Skills Manager 的安装记录库（skills-manager.db）。
+# 2026-12-19 桌面版已卸载、该文件已不存在：这里保留「存在则只读交叉核对」的可选兼容，
+# 文件不存在时 _install_records() 返回 {}，不影响任何功能；本模块绝不写入。
 _INSTALL_DB = hub.central_skills_dir().parent / "skills-manager.db"
+
+
+def install_db_status() -> dict:
+    """旧桌面版安装库的可选兼容状态（供诊断/文档说明）。"""
+    return {"path": str(_INSTALL_DB), "present": _INSTALL_DB.is_file(),
+            "note": "旧第三方桌面版已卸载；不存在时安装记录交叉核对跳过，其余功能不受影响"}
 
 
 def _install_records() -> dict:

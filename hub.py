@@ -89,7 +89,8 @@ def link_kind(p: Path):
         return "missing", None
     tag = getattr(st, "st_reparse_tag", 0) or 0
     attrs = getattr(st, "st_file_attributes", 0) or 0
-    is_reparse = bool(attrs & FILE_ATTRIBUTE_REPARSE) or tag in (REPARSE_JUNCTION, REPARSE_SYMLINK)
+    is_reparse = (bool(attrs & FILE_ATTRIBUTE_REPARSE) or tag in (REPARSE_JUNCTION, REPARSE_SYMLINK)
+                  or p.is_symlink())   # POSIX 下 symlink 没有 Windows 的 reparse 标记
     if not is_reparse:
         return ("copy" if os.path.isdir(p) else "missing"), None
 
@@ -800,6 +801,51 @@ def scan_installed():
     return sorted(found.values(), key=lambda x: (x["managed"], x["id"]))
 
 
+def _enrich_agent_sources(a: dict) -> None:
+    """补充主 skills 目录之外的技能来源：辅助目录 / 清单与配置文件 / 插件目录 / 共享目录。
+
+    全部 Agent 走同一套逻辑：主目录 + 同级的 config/ 约定（如 Antigravity）+ 已知的
+    开关配置文件（存在才算）+ ~/.agents/skills 共享目录。
+    """
+    aid = a["id"]
+    root = Path(a["root"])
+    aux, cfgs = [], []
+    plugins = a.get("plugins_dir")
+    cfgdir = root.parent / "config"
+    if aid == "antigravity" and cfgdir.is_dir():
+        if (cfgdir / "skills").is_dir():
+            aux.append(str(cfgdir / "skills"))
+        if (cfgdir / "skills.json").is_file():
+            cfgs.append(str(cfgdir / "skills.json"))
+        if (cfgdir / "plugins").is_dir():
+            plugins = str(cfgdir / "plugins")
+    for fn in {"codex": ("config.toml",), "claude": ("settings.json",),
+               "copilot": ("settings.json",), "opencode": ("opencode.json",)}.get(aid, ()):
+        fp = root / fn
+        if fp.is_file() and str(fp) not in cfgs:
+            cfgs.append(str(fp))
+    a["aux_skill_dirs"] = aux
+    a["skill_configs"] = cfgs
+    if plugins:
+        a["plugins_dir"] = plugins
+    shared = HOME / ".agents" / "skills"
+    a["shared_skill_dirs"] = [str(shared)] if shared.is_dir() else []
+
+
+def project_only_names() -> list[str]:
+    """catalog.json 里 scope=project-only 的技能名（只读；不 import catalog 避免循环依赖）。"""
+    try:
+        mod = sys.modules.get("catalog")
+        if mod is not None and hasattr(mod, "load"):
+            d = mod.load()
+        else:
+            d = json.loads((HUB_DIR / "catalog.json").read_text(encoding="utf-8"))
+        sk = d.get("skills") or {}
+        return sorted(k for k, v in sk.items() if isinstance(v, dict) and v.get("scope") == "project-only")
+    except Exception:
+        return []
+
+
 def discover_agents():
     agents = []
     try:
@@ -874,6 +920,11 @@ def discover_agents():
         agents.append(item)
         seen.add(item["id"])
 
+    for a in agents:
+        try:
+            _enrich_agent_sources(a)
+        except Exception:
+            pass
     agents.sort(key=lambda a: a["id"])
     return agents
 
@@ -1067,10 +1118,18 @@ def scan():
     for a in agents:
         ainfo = dict(a, skill_count=0, link_count=0, copy_count=0, broken_count=0,
                      mcp_count=0, plugin_count=0, issues=0,
+                     strategy="unknown", config_filter=None,
                      enabled=is_enabled(a["id"], acfg),
                      icon=next((f.suffix.lstrip(".") for f in
                                 [ICONS_DIR / f"{a['id']}.{e}" for e in ("png", "svg", "ico", "jpg")]
                                 if f.is_file()), None))
+        # ---- 挂载策略（适配器识别，失败不影响扫描）
+        try:
+            import mount_strategies as _ms
+            ainfo["strategy"] = _ms.detect_strategy(a)
+            ainfo["config_filter"] = _ms.read_filter_state(a) if _ms.dialect_for(a) else None
+        except Exception:
+            pass
         # ---- skills
         if a["skills_dir"]:
             sd = Path(a["skills_dir"])
@@ -1250,6 +1309,121 @@ def scan():
             "items": [(k, len(v)) for k, v in sorted(runner_servers.items())],
         })
 
+    # 4) 全 Agent 路径与挂载策略检查（覆盖所有已发现 Agent，不针对单个 Agent）
+    po_names = set(project_only_names())
+    enabled_ids = {x["id"] for x in agent_meta if x["enabled"]}
+
+    # 4a) 启用中且整目录链接中心库的 Agent
+    for a in agent_meta:
+        if not a.get("whole_link") or not a["enabled"]:
+            continue
+        aid = a["id"]
+        label = PRETTY.get(aid, aid)
+        cf = a.get("config_filter") or {}
+        if cf.get("dialect") == "antigravity_manifest":
+            detail = ("skills 目录整体指向中心库，可见全部技能（含 project-only）。该 Agent 支持 "
+                      "skills.json 的 include_only：可保留整目录链接，用原生配置白名单收敛，"
+                      "不需要复制或拆链。")
+        elif cf.get("dialect"):
+            detail = (f"skills 目录整体指向中心库。可用原生开关（{cf.get('dialect')}）"
+                      "关闭不在基线内的技能，无需拆链。")
+        else:
+            detail = ("skills 目录整体指向中心库，无法按技能排除。可先 dry-run 预览切换为"
+                      "「真实目录 + 逐技能 junction」（只删目录链接本身，绝不触碰中心库），再应用基线。")
+        issues.append({
+            "id": f"whole-dir::{aid}", "level": "warn", "kind": "whole-dir-link",
+            "title": f"{label} 整目录链接中心库，可见全部 {a.get('skill_count', 0)} 个技能",
+            "detail": detail, "agent": aid,
+            "fix": {"action": "apply_profile",
+                    "payload": {"profile": "core-global", "agents": [aid], "dry_run": True}},
+            "fix_label": "预览收敛方案",
+        })
+
+    # 4b) project-only 技能被全局挂载
+    po_mounted = {}
+    for m in mounts:
+        if m["agent"] in enabled_ids and m["name"] in po_names and m["kind"] != "broken":
+            po_mounted.setdefault(m["agent"], set()).add(m["name"])
+    if po_mounted:
+        all_names = sorted({n for v in po_mounted.values() for n in v})
+        issues.append({
+            "id": "scope-global::project-only", "level": "warn", "kind": "project-only-global",
+            "title": f"{len(all_names)} 个 project-only 技能被全局挂载到 {len(po_mounted)} 个启用中的 Agent",
+            "detail": ("scope=project-only 的技能应只在对应项目 Profile 里启用；它们当前出现在这些 Agent "
+                       "的全局 skills 目录里。可用全局基线（apply_profile，默认 dry-run）收敛。"),
+            "names": all_names[:30], "agents": sorted(po_mounted),
+            "per_agent": {k: len(v) for k, v in sorted(po_mounted.items())},
+            "fix": {"action": "apply_profile",
+                    "payload": {"profile": "core-global", "dry_run": True}},
+            "fix_label": "预览全局基线方案",
+        })
+
+    # 4c) 辅助技能目录与主目录/中心库同名重叠
+    for a in agent_meta:
+        for aux in a.get("aux_skill_dirs") or []:
+            ap = Path(aux)
+            if not ap.is_dir():
+                continue
+            try:
+                names = sorted(e.name for e in ap.iterdir()
+                               if e.is_dir() and not e.name.startswith(".") and find_skill_md(e) is not None)
+            except OSError:
+                continue
+            overlap = sorted(set(names) & central_names)
+            if overlap:
+                issues.append({
+                    "id": f"aux-overlap::{a['id']}", "level": "info", "kind": "aux-skill-dir",
+                    "title": f"{PRETTY.get(a['id'], a['id'])} 的辅助技能目录有 {len(overlap)} 个与中心库同名的技能",
+                    "detail": (f"辅助目录 {aux} 与主目录/中心库存在同名技能（双目录重叠）。"
+                               "原生 include_only 只过滤清单条目，不会隐藏这些自动扫描目录里的同名技能。"),
+                    "agent": a["id"], "names": overlap, "aux_dir": aux,
+                })
+
+    # 4d) 残留的旧第三方桌面版管理工具痕迹
+    traces = []
+    for cand in (central_skills_dir().parent / "skills-manager.db",
+                 central_skills_dir() / ".skills-manager",
+                 central_skills_dir().parent / ".skills-manager"):
+        try:
+            if cand.exists():
+                traces.append(str(cand))
+        except OSError:
+            pass
+    if traces:
+        issues.append({
+            "id": "stale-manager::all", "level": "info", "kind": "stale-manager",
+            "title": f"发现旧第三方桌面版 Skills Manager 的残留 {len(traces)} 处",
+            "detail": "这些不是 D:////devtool-hub 的文件；确认无用后可手工归档/清理，本工具不自动删除。",
+            "paths": traces,
+        })
+
+    # 4e) MCP 工具体积 / 不可达（来自 mcp_audit 的探测缓存，只读；无缓存则跳过）
+    try:
+        import mcp_audit as _ma
+        ma = _ma.summary({"mcp": mcp_matrix})
+        for row in ma.get("servers") or []:
+            if row.get("ok") and row.get("level") == "heavy":
+                issues.append({
+                    "id": f"mcp-heavy::{row['server']}", "level": "info", "kind": "mcp-heavy",
+                    "title": (f"MCP {row['server']} 工具体积偏大：{row['tools']} 个工具 / "
+                              f"{row['schema_bytes'] / 1024:.1f} KB schema"),
+                    "detail": (f"分布在 {row['agent_count']} 个 Agent 上，每次启动都会注入全部工具 schema，"
+                               f"估算常驻 {row.get('token_est_low')}~{row.get('token_est_high')} tokens。"
+                               "建议按需启用或换用精简 server（仅建议，不改配置）。"),
+                    "server": row["server"], "tools": row["tools"],
+                    "schema_bytes": row["schema_bytes"], "agents": row["agents"],
+                })
+            elif row.get("probed") and not row.get("ok") and not row.get("disabled"):
+                issues.append({
+                    "id": f"mcp-unreachable::{row['server']}", "level": "warn", "kind": "mcp-unreachable",
+                    "title": f"MCP {row['server']} 探测不可达",
+                    "detail": (f"最近一次探测失败：{row.get('error')}；仍配置在 {row['agent_count']} 个 Agent 上，"
+                               "可能每次启动都在等待/重试。"),
+                    "server": row["server"], "agents": row["agents"],
+                })
+    except Exception:
+        pass
+
     order = {"error": 0, "warn": 1, "info": 2}
     issues.sort(key=lambda x: (order.get(x["level"], 9), x["kind"], x["title"]))
 
@@ -1307,16 +1481,27 @@ def scan():
 
 def backup_path(p: Path):
     """备份单个文件，并用 manifest.json 记录原始路径。
-       文件名用路径哈希，避免不同 agent 的 mcp.json 互相覆盖。"""
-    ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    day = BACKUP_DIR / ts
-    day.mkdir(parents=True, exist_ok=True)
-
+       文件名用路径哈希，避免不同 agent 的 mcp.json 互相覆盖；
+       同一秒内同一文件被多次备份时另开快照目录（加 -2/-3 后缀），避免覆盖上一份备份。"""
     try:
         orig = str(Path(p).resolve())
     except OSError:
         orig = str(p)
     key = hashlib.sha1(orig.encode("utf-8")).hexdigest()[:12]
+    ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    day = BACKUP_DIR / ts
+    n = 1
+    while day.exists():
+        mf0 = day / "manifest.json"
+        try:
+            d0 = json.loads(mf0.read_text(encoding="utf-8")) if mf0.is_file() else {}
+        except Exception:
+            d0 = {}
+        if key not in (d0.get("files") or {}):
+            break
+        n += 1
+        day = BACKUP_DIR / f"{ts}-{n}"
+    day.mkdir(parents=True, exist_ok=True)
     dest = day / f"{key}{Path(p).suffix}"
     if Path(p).is_file():
         try:
@@ -2290,8 +2475,12 @@ def act_skill_adopt_agent(payload):
 
 
 def act_skill_set_agent(payload):
-    """设置某个 agent 应该挂载哪几个 skill：缺的补链接，多的删链接。
-       只处理链接，实体目录不碰。"""
+    """设置某个 agent 应该挂载哪几个 skill：缺的补挂载，多的移除。
+
+    - 普通 Agent：只处理链接，实体目录不碰；
+    - COPY_MOUNT_AGENTS（只能实体复制）：缺的复制、链接换实体；移除时只移走「中心库有源」的
+      受管副本（移到 backup/<ts>/ 可回滚），自定义实体目录保持不动。
+    """
     aid = payload.get("agent")
     want = payload.get("names")
     if not isinstance(want, list):
@@ -2304,6 +2493,7 @@ def act_skill_set_agent(payload):
         return False, f"{aid} 的 skills 目录整体指向中心库，不支持逐个调整（相当于全选）"
     cen = central_skills_dir()
     want = {str(x) for x in want}
+    need_copy = aid in COPY_MOUNT_AGENTS
 
     have = {}
     for e in os.listdir(sd):
@@ -2313,32 +2503,58 @@ def act_skill_set_agent(payload):
         if k in ("junction", "symlink", "copy", "broken"):
             have[e] = k
 
-    added, removed, skipped, fail = [], [], [], []
+    added, swapped, removed, skipped, fail = [], [], [], [], []
     for n in sorted(want):
-        if n in have:
-            continue
-        if not (cen / n).is_dir():
+        src = cen / n
+        if not src.is_dir():
             fail.append(f"{n}: 中心库没有")
             continue
+        cur = have.get(n)
+        if cur is not None:
+            # 只能复制的 Agent：现存链接换成实体副本
+            if need_copy and cur in ("junction", "symlink", "broken"):
+                try:
+                    safe_rm_mount(sd / n)
+                    make_copy(src, sd / n)
+                    swapped.append(n)
+                except Exception as e:
+                    fail.append(f"{n}: {e}")
+            continue
         try:
-            make_junction(sd / n, cen / n)
+            if need_copy:
+                make_copy(src, sd / n)
+            else:
+                make_junction(sd / n, src)
             added.append(n)
         except Exception as e:
             fail.append(f"{n}: {e}")
 
+    ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     for n in sorted(set(have) - want):
         if have[n] == "copy":
-            skipped.append(n)
+            if need_copy and (cen / n).is_dir():
+                # 受管副本（中心库有同名源）：移到备份区，可回滚
+                bak = BACKUP_DIR / ts / f"{aid}__{n}"
+                try:
+                    bak.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.move(str(sd / n), str(bak))
+                    removed.append(n)
+                except Exception as e:
+                    fail.append(f"{n}: 移除副本失败 {e}")
+            else:
+                skipped.append(n)
             continue
         if safe_remove_link(sd / n):
             removed.append(n)
         else:
             fail.append(f"{n}: 删除链接失败")
 
-    log(f"skill_set_agent {aid}: +{len(added)} -{len(removed)} skip={len(skipped)}")
+    log(f"skill_set_agent {aid}: +{len(added)} swap={len(swapped)} -{len(removed)} skip={len(skipped)}")
     parts = []
     if added:
         parts.append(f"新增 {len(added)}")
+    if swapped:
+        parts.append(f"链接换实体 {len(swapped)}")
     if removed:
         parts.append(f"移除 {len(removed)}")
     if skipped:
@@ -2740,6 +2956,8 @@ WRITE_ACTIONS = {
     "skill_adopt", "skill_adopt_agent", "skill_purge_broken",
     "skill_import", "skill_remove", "skill_set_agent", "skill_distribute",
     "agent_cleanup",
+    # 挂载策略 / 全局分层（默认 dry-run，写盘需 confirm=true）
+    "apply_profile", "sync_global_core", "export_project_config",
 }
 
 
@@ -2880,6 +3098,9 @@ ACTIONS = {
     "git_push": act_git_push,
     "git_pull": act_git_pull,
     "git_ignore_broken": act_git_ignore_broken,
+    "apply_profile": lambda p: __import__("profiles").act_apply_profile(p),
+    "sync_global_core": lambda p: __import__("profiles").act_sync_global_core(p),
+    "export_project_config": lambda p: __import__("profiles").act_export_project_config(p),
 }
 
 
@@ -3066,6 +3287,12 @@ def make_handler():
                         return self._send(200, catalog.list_catalog_backups(limit=30))
                     if view == "updates":
                         return self._send(200, catalog.check_updates((qs.get("name") or [""])[0]))
+                    if view == "budget":
+                        import budget as _budget
+                        return self._send(200, _budget.audit(agent=(qs.get("agent") or [""])[0]))
+                    if view == "strategies":
+                        import mount_strategies as _ms
+                        return self._send(200, {"agents": _ms.strategy_matrix()})
                     if view == "verify":
                         r = catalog.verify_catalog_backup((qs.get("id") or [""])[0])
                         return self._send(200 if r.get("ok") else 400, r)
