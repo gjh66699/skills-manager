@@ -284,11 +284,32 @@ def _filter_plan_antigravity(agent, desired: list[str], cen: list[str]) -> dict:
     want = [n for n in sorted(set(desired)) if n in set(cen)]
     target["include_only"] = want
     target.pop("exclude", None)
+    # 自动扫描的辅助技能目录（~/.gemini/config/skills）不受条目 include_only 约束：
+    # 不在 desired 里的同名技能用顶层 exclude 隐藏（保留用户已有的 exclude）。
+    aux_names = []
+    for aux in agent.get("aux_skill_dirs") or []:
+        ap = Path(aux)
+        if not ap.is_dir():
+            continue
+        try:
+            for e in ap.iterdir():
+                if e.is_dir() and not e.name.startswith(".") and hub.find_skill_md(e) is not None:
+                    aux_names.append(e.name)
+        except OSError:
+            pass
+    aux_extra = sorted(set(aux_names) - set(want))
+    old_excl = [str(x) for x in (data.get("exclude") or [])]
+    merged_excl = sorted(set(old_excl) | set(aux_extra))
+    if merged_excl:
+        new["exclude"] = merged_excl
+    else:
+        new.pop("exclude", None)
     return {
         "op": "write_manifest", "dialect": "antigravity_manifest",
         "file": str(mp), "before": data, "after": new,
         "created_entry": created_entry,
-        "summary": f"skills.json entries 中指向中心库的条目设置 include_only={len(want)} 项",
+        "summary": f"skills.json entries 中指向中心库的条目设置 include_only={len(want)} 项"
+                   + (f"，顶层 exclude {len(aux_extra)} 个辅助目录技能" if aux_extra else ""),
     }
 
 

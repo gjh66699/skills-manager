@@ -204,6 +204,14 @@ class TestAntigravityManifest(_Base):
              "skills_dir": str(sd), "mcp_files": [], "plugins_dir": None,
              "aux_skill_dirs": [], "skill_configs": [str(mf)], "shared_skill_dirs": []}
 
+        # 辅助自动扫描目录（如 ~/.gemini/config/skills）里的非目标技能 → 顶层 exclude
+        aux = cfgdir / "skills"
+        aux.mkdir()
+        (aux / "aux-extra").mkdir()
+        (aux / "aux-extra" / "SKILL.md").write_text(
+            "---\nname: aux-extra\ndescription: aux skill\n---\n", encoding="utf-8")
+        a["aux_skill_dirs"] = [str(aux)]
+
         self.assertEqual(ms.detect_strategy(a), "whole_dir_link")
         self.assertEqual(ms.read_filter_state(a)["include_only"], [])
 
@@ -213,6 +221,7 @@ class TestAntigravityManifest(_Base):
         op = plan["ops"][0]
         self.assertEqual(op["op"], "write_manifest")
         self.assertEqual(op["after"]["entries"][0]["include_only"], ["skill-a", "skill-c"])
+        self.assertEqual(op["after"]["exclude"], ["aux-extra"])
         self.assertFalse(plan["requires_confirm"])     # 配置过滤不需要拆链
 
         # dry-run：文件不动

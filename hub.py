@@ -1312,6 +1312,27 @@ def scan():
     # 4) 全 Agent 路径与挂载策略检查（覆盖所有已发现 Agent，不针对单个 Agent）
     po_names = set(project_only_names())
     enabled_ids = {x["id"] for x in agent_meta if x["enabled"]}
+    all_cen_names = [c["name"] for c in central]
+
+    def _filtered(cf, names):
+        """按原生 config_filter 计算生效可见集合（include_only / exclude）。"""
+        out = list(names)
+        if not isinstance(cf, dict):
+            return out
+        inc = cf.get("include_only") or []
+        exc = set(cf.get("exclude") or [])
+        if inc:
+            inc_set = set(inc)
+            out = [n for n in out if n in inc_set]
+        if exc:
+            out = [n for n in out if n not in exc]
+        return out
+
+    eff_sets = {}
+    for a in agent_meta:
+        cf = a.get("config_filter")
+        if isinstance(cf, dict) and (cf.get("include_only") or cf.get("exclude")):
+            eff_sets[a["id"]] = set(_filtered(cf, all_cen_names))
 
     # 4a) 启用中且整目录链接中心库的 Agent
     for a in agent_meta:
@@ -1320,6 +1341,17 @@ def scan():
         aid = a["id"]
         label = PRETTY.get(aid, aid)
         cf = a.get("config_filter") or {}
+        eff_n = len(eff_sets[aid]) if aid in eff_sets else a.get("skill_count", 0)
+        if aid in eff_sets and eff_n < a.get("skill_count", 0):
+            issues.append({
+                "id": f"whole-dir::{aid}", "level": "info", "kind": "whole-dir-link",
+                "title": (f"{label} 整目录链接中心库，原生过滤已生效：生效可见 {eff_n} / 原始 "
+                          f"{a.get('skill_count', 0)}"),
+                "detail": (f"由 {cf.get('dialect')} 的 include_only/exclude 控制可见集合，"
+                           "整目录链接保留不动，无需拆链。"),
+                "agent": aid,
+            })
+            continue
         if cf.get("dialect") == "antigravity_manifest":
             detail = ("skills 目录整体指向中心库，可见全部技能（含 project-only）。该 Agent 支持 "
                       "skills.json 的 include_only：可保留整目录链接，用原生配置白名单收敛，"
@@ -1339,11 +1371,14 @@ def scan():
             "fix_label": "预览收敛方案",
         })
 
-    # 4b) project-only 技能被全局挂载
+    # 4b) project-only 技能被全局挂载（原生过滤隐藏掉的不算）
     po_mounted = {}
     for m in mounts:
-        if m["agent"] in enabled_ids and m["name"] in po_names and m["kind"] != "broken":
-            po_mounted.setdefault(m["agent"], set()).add(m["name"])
+        if m["agent"] not in enabled_ids or m["name"] not in po_names or m["kind"] == "broken":
+            continue
+        if m["agent"] in eff_sets and m["name"] not in eff_sets[m["agent"]]:
+            continue
+        po_mounted.setdefault(m["agent"], set()).add(m["name"])
     if po_mounted:
         all_names = sorted({n for v in po_mounted.values() for n in v})
         issues.append({
@@ -1375,7 +1410,8 @@ def scan():
                     "id": f"aux-overlap::{a['id']}", "level": "info", "kind": "aux-skill-dir",
                     "title": f"{PRETTY.get(a['id'], a['id'])} 的辅助技能目录有 {len(overlap)} 个与中心库同名的技能",
                     "detail": (f"辅助目录 {aux} 与主目录/中心库存在同名技能（双目录重叠）。"
-                               "原生 include_only 只过滤清单条目，不会隐藏这些自动扫描目录里的同名技能。"),
+                               "原生 include_only 只过滤清单条目，不会隐藏这些自动扫描目录里的同名技能；"
+                               "可用 skills.json 顶层 exclude 隐藏（见 apply_profile）。"),
                     "agent": a["id"], "names": overlap, "aux_dir": aux,
                 })
 
@@ -1568,13 +1604,17 @@ def list_backups():
                 files = []
         if not files:
             legacy = True
-            for f in sorted(d.iterdir()):
-                if f.is_file() and f.name != "manifest.json":
-                    files.append({
-                        "key": "", "origin": "", "name": f.name,
-                        "stored": f.name, "size": f.stat().st_size,
-                        "time": d.name, "exists": True,
-                    })
+            entries = [f for f in sorted(d.iterdir())
+                       if f.is_file() and f.name != "manifest.json"]
+            # 只含挂载回滚记录（mount_<agent>.json）的目录不是配置快照，不展示
+            if entries and all(re.fullmatch(r"mount_[A-Za-z0-9._-]+\.json", f.name) for f in entries):
+                continue
+            for f in entries:
+                files.append({
+                    "key": "", "origin": "", "name": f.name,
+                    "stored": f.name, "size": f.stat().st_size,
+                    "time": d.name, "exists": True,
+                })
         total = sum(f["size"] for f in files)
         out.append({
             "id": d.name, "files": files, "count": len(files),
