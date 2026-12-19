@@ -248,7 +248,8 @@ def list_central():
             "name": e.name,
             "path": str(e),
             "description": desc[:160],
-            "has_md": md.is_file(),
+            # 中心库里可能出现还没有 SKILL.md 的半成品目录（如正在装的技能），不能因此崩扫描
+            "has_md": bool(md and md.is_file()),
         })
     return out, d
 
