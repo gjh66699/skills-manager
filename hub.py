@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Skills Manager - 本机 AI 工具的 skills / MCP / plugins 统一管理器
+Skills Manager - 本机 AI 工具的 skills / plugins 统一管理器
 
 只做三件事：
-  1. 扫描：把散落在各 agent 目录下的 skills、MCP 配置、插件汇总成一张表
-  2. 诊断：找出实体副本、失效链接、配置漂移、重复下载风险
-  3. 修复：把副本改成链接、删掉多余配置、把配置同步过去（每步都先备份）
+  1. 扫描：把散落在各 agent 目录下的 skills、插件汇总成一张表
+  2. 诊断：找出实体副本、失效链接、整目录链接、project-only 全局挂载等问题
+  3. 修复：把副本改成链接、按策略增删挂载（每步都先备份）
+
+不再管理其他 Agent 的 MCP 配置；本仓库自身只通过 mcp_server.py / mcp_readonly.py
+提供 MCP Server，供 Agent 按需加载技能。
 
 启动:  python hub.py [--port 8899]
 """
@@ -278,14 +281,6 @@ def is_enabled(aid, cfg):
     return True if en is None else (aid in en)
 
 
-# 不同 agent 用的顶层键名不统一，这里全部认
-MCP_TOP_KEYS = ("mcpServers", "mcp_servers", "mcp", "context_servers", "servers", "mcp_clients")
-# server 条目里至少要有其中之一，才判定为真配置
-MCP_ENTRY_KEYS = ("command", "url", "type", "transport", "endpoint", "serverUrl")
-# 文件名里出现这些词才值得读一下（避免遍历几百个无关文件）
-MCP_NAME_HINTS = ("mcp", "config", "setting", "claude", "opencode", "agent", "tool")
-
-
 def _strip_jsonc(text: str) -> str:
     """去掉 JSONC 的行注释与块注释（跳过字符串内部）"""
     out, i, n = [], 0, len(text)
@@ -333,116 +328,6 @@ def load_json_any(p: Path):
         return json.loads(cleaned)
 
 
-def _json_has_mcp(p: Path) -> bool:
-    try:
-        raw = p.read_text(encoding="utf-8", errors="ignore")
-        if len(raw) > 4_000_000:          # 超大文件跳过
-            return False
-        d = load_json_any(p)
-    except Exception:
-        return False
-    if not isinstance(d, dict):
-        return False
-    for k in MCP_TOP_KEYS:
-        v = d.get(k)
-        if not isinstance(v, dict) or not v:
-            continue
-        # 值是 {名字: {command/url/...}} 才算
-        for name, cfg in list(v.items())[:4]:
-            if isinstance(cfg, dict) and any(x in cfg for x in MCP_ENTRY_KEYS):
-                return True
-            # 嵌套一层（如 mcp -> servers -> {...}）
-            if isinstance(cfg, dict):
-                for _, c2 in list(cfg.items())[:3]:
-                    if isinstance(c2, dict) and any(x in c2 for x in MCP_ENTRY_KEYS):
-                        return True
-    return False
-
-
-def _toml_has_mcp(p: Path) -> bool:
-    try:
-        txt = p.read_text(encoding="utf-8", errors="ignore")
-    except Exception:
-        return False
-    return "mcp_servers" in txt or "[mcp." in txt or "mcpServers" in txt
-
-
-def _yaml_has_mcp(p: Path) -> bool:
-    try:
-        txt = p.read_text(encoding="utf-8", errors="ignore")
-    except Exception:
-        return False
-    for line in txt.splitlines():
-        st = line.strip()
-        if st in ("mcpServers:", "mcp_servers:", "mcp:", "extensions:", "context_servers:"):
-            return True
-    return False
-
-
-# 已被 known_locations 明确认领的文件，其它 agent 不再重复识别
-_CLAIMED_MCP = {
-    str((HOME / ".gemini" / "config" / "mcp_config.json").resolve()).lower(),
-}
-
-
-def detect_mcp_files(root: Path):
-    """返回 [(路径, 格式)]。路径可能是相对 root 的，也可能是绝对路径。
-       不依赖固定文件名 —— 按内容判断，所以任何 agent 的命名风格都能认出来。"""
-    hits = []
-    seen = set()
-
-    def add(path: Path, fmt: str):
-        key = str(path)
-        if key in seen:
-            return
-        try:
-            if str(Path(key).resolve()).lower() in _CLAIMED_MCP:
-                return
-        except OSError:
-            pass
-        seen.add(key)
-        hits.append((key if path.is_absolute() else path.name, fmt))
-
-    def scan_dir(d: Path, depth: int = 0):
-        try:
-            entries = sorted(d.iterdir())
-        except (OSError, PermissionError):
-            return
-        for e in entries:
-            if len(hits) >= 6:
-                return
-            if e.is_file():
-                name = e.name.lower()
-                suf = e.suffix.lower()
-                if suf in (".json", ".jsonc") and any(h in name for h in MCP_NAME_HINTS):
-                    if _json_has_mcp(e):
-                        add(e, "json")
-                elif suf == ".toml" and any(h in name for h in MCP_NAME_HINTS):
-                    if _toml_has_mcp(e):
-                        add(e, "toml")
-                elif suf in (".yaml", ".yml") and any(h in name for h in MCP_NAME_HINTS):
-                    if _yaml_has_mcp(e):
-                        add(e, "yaml")
-            elif e.is_dir() and depth == 0 and e.name.lower() in ("mcp", "config", "settings"):
-                scan_dir(e, depth + 1)
-
-    scan_dir(root)
-
-    # Claude Code 的配置在家目录根，不在 .claude/ 里面
-    if root.name == ".claude":
-        p = HOME / ".claude.json"
-        if p.is_file() and _json_has_mcp(p):
-            add(p, "json")
-
-    return hits
-
-
-def mcp_file_path(root: str, fn: str) -> Path:
-    """把 detect_mcp_files 返回的路径解析成绝对路径（兼容绝对路径与相对路径）"""
-    p = Path(fn)
-    return p if p.is_absolute() else Path(root) / fn
-
-
 CUSTOM_AGENTS = HUB_DIR / "custom_agents.json"
 
 
@@ -488,7 +373,6 @@ def build_custom_agent(label, root_str, aid=None):
         "label": label,
         "root": str(root),
         "skills_dir": str(sd) if sd else None,
-        "mcp_files": detect_mcp_files(root),
         "plugins_dir": str(root / "plugins") if (root / "plugins").is_dir() else None,
     }, None
 
@@ -516,7 +400,7 @@ def act_agent_add(payload):
     save_custom_agents(items)
     log(f"agent_add {item['id']} root={item['root']} skills={item['skills_dir']}")
     msg = f"已添加 {label}"
-    msg += f"，skills 目录：{item['skills_dir']}" if item["skills_dir"] else "（没找到 skills 目录，只能管理 MCP 配置）"
+    msg += f"，skills 目录：{item['skills_dir']}" if item["skills_dir"] else "（没找到 skills 目录）"
     return True, msg
 
 
@@ -550,52 +434,34 @@ def act_agent_probe(payload):
         "ok": True, "root": str(root),
         "skills_dir": str(sd) if sd else None,
         "skill_count": n_skill,
-        "mcp_files": detect_mcp_files(root),
         "has_plugins": (root / "plugins").is_dir(),
     }, ensure_ascii=False)
 
 
-# 不在 ~/.xxx 布局下的 agent，配置散落在各处，这里显式登记
+# 不在 ~/.xxx 布局下的 agent，根目录散落在各处，这里显式登记
 def _known_locations():
-    """返回 [(id, label, root, 自定义 mcp 文件或 None)]"""
+    """返回 [(id, label, root)]：已知但不在 ~/.xxx 布局下的 agent 根目录"""
     appdata = os.environ.get("APPDATA", "")
-    localapp = os.environ.get("LOCALAPPDATA", "")
     items = [
-        # Claude 桌面版
-        ("claude-desktop", "Claude Desktop",
-         Path(appdata) / "Claude" if appdata else None,
-         "claude_desktop_config.json"),
-        # Google Antigravity —— 复用 ~/.gemini 作为配置根
-        #   skills: ~/.gemini/antigravity/skills
-        #   mcp   : ~/.gemini/config/mcp_config.json（在上一级，用 .. 表达）
-        ("antigravity", "Antigravity", HOME / ".gemini" / "antigravity",
-         "../config/mcp_config.json"),
-        # Windsurf（原 Codeium）
-        ("windsurf", "Windsurf", HOME / ".codeium" / "windsurf", "mcp_config.json"),
-        ("windsurf2", "Windsurf", HOME / ".windsurf", None),
-        # VS Code 的 Cline / Roo Code —— 存在扩展的 globalStorage 里
+        ("claude-desktop", "Claude Desktop", Path(appdata) / "Claude" if appdata else None),
+        # Google Antigravity：skills 在 ~/.gemini/antigravity/skills
+        ("antigravity", "Antigravity", HOME / ".gemini" / "antigravity"),
+        ("windsurf", "Windsurf", HOME / ".codeium" / "windsurf"),
+        ("windsurf2", "Windsurf", HOME / ".windsurf"),
         ("cline", "Cline",
          Path(appdata) / "Code" / "User" / "globalStorage" / "saoudrizwan.claude-dev"
-         if appdata else None, "settings/cline_mcp_settings.json"),
+         if appdata else None),
         ("roo", "Roo Code",
          Path(appdata) / "Code" / "User" / "globalStorage" / "rooveterinaryinc.roo-cline"
-         if appdata else None, "settings/mcp_settings.json"),
-        # Continue.dev
-        ("continue", "Continue", HOME / ".continue", "config.json"),
-        # Zed
-        ("zed", "Zed", HOME / ".config" / "zed", "settings.json"),
-        # OpenCode
-        ("opencode", "OpenCode", HOME / ".config" / "opencode", "opencode.json"),
-        # Goose
-        ("goose", "Goose", HOME / ".config" / "goose", "config.yaml"),
-        # Amp
-        ("amp", "Amp", HOME / ".config" / "amp", "settings.json"),
-        # Kiro
-        ("kiro", "Kiro", HOME / ".kiro" / "settings", "mcp.json"),
-        # VS Code 工作区级（放在项目里，不作为 agent 登记）
+         if appdata else None),
+        ("continue", "Continue", HOME / ".continue"),
+        ("zed", "Zed", HOME / ".config" / "zed"),
+        ("opencode", "OpenCode", HOME / ".config" / "opencode"),
+        ("goose", "Goose", HOME / ".config" / "goose"),
+        ("amp", "Amp", HOME / ".config" / "amp"),
+        ("kiro", "Kiro", HOME / ".kiro" / "settings"),
     ]
-    return [(i, l, r, f) for i, l, r, f in items if r is not None and Path(r).exists()]
-
+    return [(i, l, r) for i, l, r in items if r is not None and Path(r).exists()]
 
 
 # ---------------------------------------------------------------- 图标提取
@@ -864,46 +730,36 @@ def discover_agents():
         if key in ("agent-skills", "skills-manager"):
             continue
         skills_dir = d / "skills"
-        mcp_files = detect_mcp_files(d)
         plugins_dir = d / "plugins"
         has_plugins = plugins_dir.is_dir()
-        if not (skills_dir.is_dir() or mcp_files or has_plugins):
+        if not (skills_dir.is_dir() or has_plugins):
             continue
         agents.append({
             "id": key,
             "label": PRETTY.get(key, key),
             "root": str(d),
             "skills_dir": str(skills_dir) if skills_dir.is_dir() else None,
-            "mcp_files": mcp_files,
             "plugins_dir": str(plugins_dir) if has_plugins else None,
         })
 
-    # 追加已知位置（非 ~/.xxx 布局的 agent）
+    # 追加已知位置（非 ~/.xxx 布局的 agent）：必须有 skills 目录或 plugins 目录才登记
     seen = {a["id"] for a in agents}
-    for kid, label, kroot, kfile in _known_locations():
+    for kid, label, kroot in _known_locations():
         if kid in seen or kid in SKIP_DIRS:
             continue
         root = Path(kroot)
         if not root.is_dir():
             continue
-        mf = []
-        if kfile:
-            fpath = (root / kfile).resolve()
-            if fpath.is_file():
-                fmt = "toml" if fpath.suffix.lower() == ".toml" else \
-                      "yaml" if fpath.suffix.lower() in (".yaml", ".yml") else "json"
-                mf.append((str(fpath), fmt))
-        if not mf:
-            mf = detect_mcp_files(root)
-        if not mf:
-            continue
         ksd = root / "skills" if (root / "skills").is_dir() else None
         if ksd is None and _looks_like_skills_dir(root):
             ksd = root
+        plugins_dir = root / "plugins"
+        if not (ksd or plugins_dir.is_dir()):
+            continue
         agents.append({
             "id": kid, "label": label, "root": str(root),
-            "skills_dir": str(ksd) if ksd else None, "mcp_files": mf,
-            "plugins_dir": str(root / "plugins") if (root / "plugins").is_dir() else None,
+            "skills_dir": str(ksd) if ksd else None,
+            "plugins_dir": str(plugins_dir) if plugins_dir.is_dir() else None,
         })
         seen.add(kid)
 
@@ -930,149 +786,7 @@ def discover_agents():
     return agents
 
 
-# ---------------------------------------------------------------- MCP 读取
-
-def norm_server_cfg(cfg):
-    """把不同 agent 的 mcp 配置规范成统一结构，便于比对"""
-    if not isinstance(cfg, dict):
-        return {}
-    out = {}
-    cmd = cfg.get("command")
-    args = cfg.get("args") or cfg.get("arguments") or []
-    # OpenCode 把参数塞进 command 数组里：["node", "cli.js"]
-    if isinstance(cmd, list):
-        full = [str(x) for x in cmd]
-        cmd = full[0] if full else None
-        args = full[1:] + (list(args) if isinstance(args, list) else [])
-    url = cfg.get("url") or cfg.get("endpoint") or cfg.get("serverUrl")
-    t = cfg.get("type") or cfg.get("transport")
-    TYPE_MAP = {"local": "stdio", "remote": "http", "sse": "http", "streamable-http": "http"}
-    if isinstance(t, str):
-        t = TYPE_MAP.get(t.lower(), t)
-    if url:
-        out["type"] = t or "http"
-        out["url"] = url
-    elif cmd:
-        out["type"] = t or "stdio"
-        out["command"] = str(cmd)
-        out["args"] = [str(a) for a in args] if isinstance(args, list) else [str(args)]
-    env = cfg.get("env") or cfg.get("envs") or cfg.get("environment")
-    if isinstance(env, dict) and env:
-        out["env"] = {k: ("***" if any(s in k.upper() for s in ("KEY", "TOKEN", "SECRET", "PASSWORD")) else str(v))
-                      for k, v in env.items()}
-    if cfg.get("disabled") is True or cfg.get("enabled") is False:
-        out["disabled"] = True
-    elif cfg.get("enabled") is True:
-        out["disabled"] = False
-    return out
-
-
-def cfg_fingerprint(ncfg, agent_id=""):
-    """去掉 env 值、归一化路径写法后的指纹，判断两个配置是否真等价。
-
-    agent_id：若某个参数恰好等于当前 agent 的 id（例如 workbuddy_bridge 末尾传
-    自己的名字），视为「按 agent 的固定参数」，统一替换成 {agent} 再比较，
-    避免把按设计不同的参数误报成配置漂移。
-    """
-    c = dict(ncfg)
-    c.pop("env", None)
-    c.pop("disabled", None)
-    c.pop("type", None)
-    # 只按"怎么启动"判断，env / transport 写法差异不算漂移
-    if "url" in c:
-        c["kind"] = "remote"
-    elif "command" in c:
-        c["kind"] = "local"
-    for k in ("command", "url"):
-        if k in c:
-            v = str(c[k]).replace("\\\\", "/").replace("\\", "/")
-            if k == "command":
-                v = v.replace("//", "/")
-                # 不同 agent 用各自的 node 二进制，这属于环境适配而非配置漂移
-                if v.lower().endswith(".exe") or "/node" in v.lower():
-                    v = v.split("/")[-1]
-            c[k] = v.lower()
-    if "args" in c and isinstance(c["args"], list):
-        norm = []
-        aid = str(agent_id or "").strip().lower()
-        for a in c["args"]:
-            a = str(a).replace("\\\\", "/").replace("\\", "/")
-            a = a.replace("//", "/")
-            if aid and a.strip().lower() == aid:
-                a = "{agent}"
-            # 内嵌 node 路径差异不影响语义，归一化
-            elif a.lower().endswith(".exe") or "/node" in a.lower() or a.lower().endswith("cli.js"):
-                a = a.split("/")[-1]
-            norm.append(a)
-        c["args"] = norm
-    return json.dumps(c, sort_keys=True, ensure_ascii=False)
-
-
-def _pick_raw(d: dict):
-    """从各种顶层键名里挑出 server 字典"""
-    for k in MCP_TOP_KEYS:
-        v = d.get(k)
-        if isinstance(v, dict) and v:
-            # 再嵌一层的情况：mcp -> servers -> {...}
-            if "servers" in v and isinstance(v["servers"], dict) and v["servers"]:
-                return v["servers"]
-            return v
-    return {}
-
-
-def read_mcp(root: Path, fn: str, fmt: str):
-    """返回 {name: normalized_cfg}，失败返回 ({}, err)"""
-    p = mcp_file_path(str(root), fn)
-    try:
-        if fmt == "json":
-            d = load_json_any(p)
-            if not isinstance(d, dict):
-                return {}, "格式不是对象"
-            raw = _pick_raw(d)
-            if not isinstance(raw, dict):
-                return {}, "mcpServers 不是对象"
-            return {k: norm_server_cfg(v) for k, v in raw.items()
-                    if isinstance(v, dict) and norm_server_cfg(v)}, None
-        if fmt == "toml":
-            import tomllib
-            d = tomllib.loads(p.read_text(encoding="utf-8", errors="ignore"))
-            raw = _pick_raw(d)
-            return {k: norm_server_cfg(v) for k, v in raw.items()
-                    if isinstance(v, dict) and norm_server_cfg(v)}, None
-        if fmt == "yaml":
-            txt = p.read_text(encoding="utf-8", errors="ignore")
-            return _parse_yaml_mcp(txt), None
-        return {}, f"不支持的格式 {fmt}"
-    except Exception as e:
-        return {}, f"{type(e).__name__}: {e}"
-
-
-def _parse_yaml_mcp(text: str):
-    """轻量 YAML 解析：只抠出 mcpServers 下的 {name: {k: v}} 两层。
-       不追求通用性，够读 Goose / 自定义 YAML 配置即可。"""
-    out, cur, in_mcp = {}, None, False
-    base = None
-    for raw in text.splitlines():
-        if not raw.strip() or raw.lstrip().startswith("#"):
-            continue
-        indent = len(raw) - len(raw.lstrip())
-        st = raw.strip()
-        if not in_mcp:
-            if st.rstrip(":") in ("mcpServers", "mcp_servers", "mcp"):
-                in_mcp, base = True, indent
-            continue
-        if base is not None and indent <= base and not st.startswith("-"):
-            break
-        if st.endswith(":") and (base is None or indent == base + 2):
-            cur = st[:-1].strip()
-            out[cur] = {}
-        elif cur and ":" in st:
-            k, v = st.split(":", 1)
-            v = v.strip().strip('"\'').strip("[]")
-            out[cur][k.strip()] = v
-    return {k: norm_server_cfg(v) for k, v in out.items()
-            if isinstance(v, dict) and norm_server_cfg(v)}
-
+# ---------------------------------------------------------------- 插件读取
 
 def read_plugins(agent):
     """读插件清单"""
@@ -1112,13 +826,12 @@ def scan():
     acfg = load_agents_cfg()
 
     mounts = []      # 所有 agent 侧的 skill 挂载
-    mcp_matrix = {}  # server -> {agent_id: [ {file, cfg} ]}
     plugins = {}
     agent_meta = []
 
     for a in agents:
         ainfo = dict(a, skill_count=0, link_count=0, copy_count=0, broken_count=0,
-                     mcp_count=0, plugin_count=0, issues=0,
+                     plugin_count=0, issues=0,
                      strategy="unknown", config_filter=None,
                      enabled=is_enabled(a["id"], acfg),
                      icon=next((f.suffix.lstrip(".") for f in
@@ -1182,19 +895,6 @@ def scan():
                     rec["size"] = sz
                     rec["size_text"] = human(sz) + ("+" if truncated else "")
                 mounts.append(rec)
-        # ---- mcp
-        for fn, fmt in a["mcp_files"]:
-            root = Path(a["root"])
-            servers, err = read_mcp(root, fn, fmt)
-            if err:
-                ainfo.setdefault("errors", []).append(f"{fn}: {err}")
-                continue
-            ainfo["mcp_count"] += len(servers)
-            for sname, cfg in servers.items():
-                mcp_matrix.setdefault(sname, {}).setdefault(a["id"], []).append({
-                    "file": fn, "format": fmt, "cfg": cfg,
-                    "fp": cfg_fingerprint(cfg, a["id"]),
-                })
         # ---- plugins
         plist = read_plugins(a)
         ainfo["plugin_count"] = len(plist)
@@ -1261,54 +961,7 @@ def scan():
             "fix_label": "清除全部死链",
         })
 
-    # 3) MCP 配置漂移（真正会导致行为不一致的，才报）
     notes = []
-    dup_servers = {}
-    runner_servers = {}
-    for sname, per_agent_all in mcp_matrix.items():
-        per_agent = {k: v for k, v in per_agent_all.items() if is_enabled(k, acfg)}
-        if not per_agent:
-            continue
-        fps = {aid: entries[0]["fp"] for aid, entries in per_agent.items()}
-        uniq = set(fps.values())
-        n = len(per_agent)
-        if n > 1 and len(uniq) == 1:
-            dup_servers[sname] = n
-        elif n > 1 and len(uniq) > 1:
-            groups = {}
-            for aid, fp in fps.items():
-                groups.setdefault(fp, []).append(aid)
-            issues.append({
-                "id": f"mcp-drift::{sname}", "level": "error", "kind": "mcp-drift",
-                "title": f"{sname} 在各 agent 之间配置不一致",
-                "detail": "分成了 " + "、".join(f"{','.join(v)}" for v in groups.values()) +
-                          " 等不同写法，实际跑起来行为会不一样，属于最难排查的一类问题。",
-                "name": sname, "agents": sorted(per_agent.keys()),
-            })
-        for aid, entries in per_agent.items():
-            cfg = entries[0]["cfg"]
-            blob = " ".join([str(cfg.get("command", ""))] + [str(x) for x in cfg.get("args", [])])
-            if "npx" in blob or "uvx" in blob:
-                runner_servers.setdefault(sname, set()).add(aid)
-
-    # 这两类属于架构必然，不算待办：汇总成说明，不进诊断
-    if dup_servers:
-        total = sum(dup_servers.values())
-        notes.append({
-            "kind": "mcp-arch",
-            "title": f"{len(dup_servers)} 个 MCP server 在多个 agent 各存一份配置（共 {total} 份）",
-            "detail": ("每个 agent 是独立进程，只读自己目录下的配置，没有全局注册表，所以这一层无法合并。"
-                       "改动时记得同步所有副本 —— 面板 MCP 页的矩阵可以一眼看出哪几处要一起改。"),
-            "items": sorted(dup_servers.items(), key=lambda x: -x[1]),
-        })
-    if runner_servers:
-        notes.append({
-            "kind": "mcp-runner",
-            "title": f"{len(runner_servers)} 个 MCP server 通过 npx / uvx 启动",
-            "detail": ("包会命中本地缓存，不会重复下载；代价是每次启动多一层包解析，比直指 cli.js 慢一些。"
-                       "属于正常启动方式，不影响使用。"),
-            "items": [(k, len(v)) for k, v in sorted(runner_servers.items())],
-        })
 
     # 4) 全 Agent 路径与挂载策略检查（覆盖所有已发现 Agent，不针对单个 Agent）
     po_names = set(project_only_names())
@@ -1434,45 +1087,11 @@ def scan():
             "paths": traces,
         })
 
-    # 4e) MCP 工具体积 / 不可达（来自 mcp_audit 的探测缓存，只读；无缓存则跳过）
-    try:
-        import mcp_audit as _ma
-        ma = _ma.summary({"mcp": mcp_matrix})
-        for row in ma.get("servers") or []:
-            if row.get("ok") and row.get("level") == "heavy":
-                issues.append({
-                    "id": f"mcp-heavy::{row['server']}", "level": "info", "kind": "mcp-heavy",
-                    "title": (f"MCP {row['server']} 工具体积偏大：{row['tools']} 个工具 / "
-                              f"{row['schema_bytes'] / 1024:.1f} KB schema"),
-                    "detail": (f"分布在 {row['agent_count']} 个 Agent 上，每次启动都会注入全部工具 schema，"
-                               f"估算常驻 {row.get('token_est_low')}~{row.get('token_est_high')} tokens。"
-                               "建议按需启用或换用精简 server（仅建议，不改配置）。"),
-                    "server": row["server"], "tools": row["tools"],
-                    "schema_bytes": row["schema_bytes"], "agents": row["agents"],
-                })
-            elif row.get("probed") and not row.get("ok") and not row.get("disabled"):
-                issues.append({
-                    "id": f"mcp-unreachable::{row['server']}", "level": "warn", "kind": "mcp-unreachable",
-                    "title": f"MCP {row['server']} 探测不可达",
-                    "detail": (f"最近一次探测失败：{row.get('error')}；仍配置在 {row['agent_count']} 个 Agent 上，"
-                               "可能每次启动都在等待/重试。"),
-                    "server": row["server"], "agents": row["agents"],
-                })
-    except Exception:
-        pass
-
     order = {"error": 0, "warn": 1, "info": 2}
     issues.sort(key=lambda x: (order.get(x["level"], 9), x["kind"], x["title"]))
 
     # ---- 汇总统计
     total_copy_bytes = sum(m.get("size", 0) for m in mounts if m["kind"] == "copy")
-    dup_mcp = 0
-    mcp_cfg_enabled = 0
-    for sname, per_agent in mcp_matrix.items():
-        act = [a for a in per_agent if is_enabled(a, acfg)]
-        mcp_cfg_enabled += len(act)
-        if len(act) > 1:
-            dup_mcp += len(act) - 1
 
     all_plugin_ids = {}
     for aid, plist in plugins.items():
@@ -1487,7 +1106,6 @@ def scan():
         "central": {"dir": str(cdir), "count": len(central), "skills": central},
         "agents": [{k: v for k, v in a.items()} for a in agent_meta],
         "mounts": mounts,
-        "mcp": {k: {aid: v for aid, v in per.items()} for k, per in mcp_matrix.items()},
         "plugins": plugins,
         "issues": issues,
         "notes": notes,
@@ -1501,10 +1119,6 @@ def scan():
             "broken": sum(1 for m in mounts if m["kind"] == "broken"),
             "copy_bytes": total_copy_bytes,
             "copy_bytes_text": human(total_copy_bytes),
-            "mcp_servers": len(mcp_matrix),
-            "mcp_configs": sum(len(v) for v in mcp_matrix.values()),
-            "mcp_configs_enabled": mcp_cfg_enabled,
-            "mcp_redundant": dup_mcp,
             "plugins": len(all_plugin_ids),
             "plugin_installs": sum(len(v) for v in plugins.values()),
             "issues_error": sum(1 for i in issues if i["level"] == "error"),
@@ -1838,340 +1452,6 @@ def act_skill_adopt(payload):
         return False, f"创建链接失败，已回滚: {e}"
     log(f"skill_adopt {name}: {aid} -> central; 备份 {bak}")
     return True, f"{name} 已收编进中心库并改回链接"
-
-
-def remove_mcp_from_json(path: Path, server: str):
-    raw = path.read_text(encoding="utf-8-sig")
-    d = json.loads(raw)
-    removed = False
-    for key in ("mcpServers", "mcp", "servers"):
-        if isinstance(d.get(key), dict) and server in d[key]:
-            del d[key][server]
-            removed = True
-    if not removed:
-        return False
-    indent = 2
-    path.write_text(json.dumps(d, ensure_ascii=False, indent=indent) + "\n", encoding="utf-8")
-    return True
-
-
-def remove_mcp_from_toml(path: Path, server: str):
-    """文本级删除 [mcp_servers.NAME*] 段，保留其余内容"""
-    lines = path.read_text(encoding="utf-8", errors="ignore").splitlines(keepends=True)
-    out, skipping, hit = [], False, False
-    hdr = re_compile(r"^\s*\[\s*mcp_servers\s*\.\s*[\"']?([A-Za-z0-9_\-]+)[\"']?(\.[^\]]*)?\s*\]\s*$")
-    for ln in lines:
-        m = hdr.match(ln)
-        if m:
-            skipping = (m.group(1) == server)
-            if skipping:
-                hit = True
-                continue
-        else:
-            if skipping and ln.lstrip().startswith("["):
-                skipping = False
-        if not skipping:
-            out.append(ln)
-    if not hit:
-        return False
-    path.write_text("".join(out), encoding="utf-8")
-    return True
-
-
-def re_compile(pattern):
-    import re
-    return re.compile(pattern)
-
-
-def act_mcp_dedup(payload):
-    """清理 MCP 重复配置里真正冗余的部分。
-       只清理停用 agent 的配置 —— 停用的 agent 不会运行，它的配置是纯冗余。
-       启用的 agent 各需一份，架构上无法合并。"""
-    server = (payload.get("server") or "").strip() or None
-    acfg = load_agents_cfg()
-    removed, kept = [], []
-    for a in discover_agents():
-        if is_enabled(a["id"], acfg):
-            continue                      # 启用的不动
-        if not a["mcp_files"]:
-            continue
-        for fn, fmt in a["mcp_files"]:
-            if fmt != "json":
-                continue
-            p = mcp_file_path(a["root"], fn)
-            if not p.is_file():
-                continue
-            try:
-                d = json.loads(p.read_text(encoding="utf-8-sig"))
-            except Exception:
-                continue
-            key = "mcpServers" if "mcpServers" in d else ("mcp" if "mcp" in d else None)
-            if not key or not isinstance(d.get(key), dict):
-                continue
-            names = [server] if server else list(d[key].keys())
-            hit = [n for n in names if n in d[key]]
-            if not hit:
-                continue
-            backup_path(p)
-            for n in hit:
-                del d[key][n]
-            try:
-                text = json.dumps(d, ensure_ascii=False, indent=2) + "\n"
-                json.loads(text)          # 写前校验
-                p.write_text(text, encoding="utf-8")
-                removed.append(f"{a['id']}:{','.join(hit)}")
-            except Exception as e:
-                kept.append(f"{a['id']}: 写入失败 {e}")
-
-    if not removed:
-        return False, ("没有可清理的冗余配置。启用的 agent 各需一份 MCP 配置，"
-                       "这是架构必然，无法合并")
-    total_cfgs = sum(r.count(",") + 1 for r in removed)
-    log(f"mcp_dedup 清理 {len(removed)} 个 agent / {total_cfgs} 条配置: {','.join(removed[:8])}")
-    msg = f"已清理 {len(removed)} 个停用 agent 的 {total_cfgs} 条配置"
-    if kept:
-        msg += f"；{len(kept)} 个失败"
-    return True, msg
-
-
-def act_mcp_remove(payload):
-    aid, server = payload["agent"], payload["server"]
-    a = get_agent(aid)
-    done, detail = False, []
-    for fn, fmt in a["mcp_files"]:
-        p = mcp_file_path(a["root"], fn)
-        backup_path(p)
-        try:
-            if fmt == "json":
-                ok = remove_mcp_from_json(p, server)
-            else:
-                ok = remove_mcp_from_toml(p, server)
-        except Exception as e:
-            detail.append(f"{fn}: {e}")
-            continue
-        if ok:
-            done = True
-            detail.append(f"{fn}: 已删除")
-    if not done:
-        return False, "没找到该 server 的配置" + ("；" + "；".join(detail) if detail else "")
-    log(f"mcp_remove {server} @ {aid}")
-    return True, f"已从 {aid} 移除 {server}（原文件已备份）"
-
-
-def _toml_str(v):
-    """TOML 双引号字符串：反斜杠和双引号都要转义"""
-    return '"' + str(v).replace("\\", "\\\\").replace('"', '\\"') + '"'
-
-
-def _toml_block(server, cfg):
-    """生成一段 [mcp_servers.x] 表定义"""
-    lines = [f"[mcp_servers.{server}]"]
-    cmd = cfg.get("command")
-    args = cfg.get("args") or []
-    url = cfg.get("url")
-    if url:
-        lines.append(f"url = {_toml_str(url)}")
-    if isinstance(cmd, str) and cmd:
-        lines.append(f"command = {_toml_str(cmd)}")
-    if isinstance(args, list) and args:
-        lines.append("args = [" + ", ".join(_toml_str(a) for a in args) + "]")
-    env = cfg.get("env")
-    if isinstance(env, dict) and env:
-        lines.append("")
-        lines.append(f"[mcp_servers.{server}.env]")
-        for k, v in env.items():
-            # 先取出来再拼：f-string 里嵌套同为双引号的表达式是 3.12+ 语法（PEP 701），
-            # 3.11 会直接 SyntaxError，整个模块都导入不了。
-            key_toml = _toml_str(k).strip('"')
-            lines.append(f"{key_toml} = {_toml_str(v)}")
-    return "\n".join(lines)
-
-
-def _json_entry_for(path: Path, server: str, base: dict):
-    """按目标文件已有条目的风格生成新条目。
-       Copilot 用 type: local + 必填 tools；标准 JSON 用 type: stdio。"""
-    try:
-        d = load_json_any(path)
-    except Exception:
-        d = {}
-    existing = {}
-    for k in MCP_TOP_KEYS:
-        v = d.get(k)
-        if isinstance(v, dict) and v:
-            existing = v
-            break
-    style_local = False
-    style_tools = False
-    for name, cfg0 in list(existing.items())[:3]:
-        if isinstance(cfg0, dict):
-            if str(cfg0.get("type", "")).lower() in ("local", "remote"):
-                style_local = True
-            if "tools" in cfg0:
-                style_tools = True
-    entry = dict(base)
-    if style_local:
-        entry["type"] = "local" if base.get("type") != "http" else "http"
-    elif base.get("url"):
-        entry["type"] = "http"
-    else:
-        entry["type"] = "stdio"
-    if style_tools:
-        entry["tools"] = ["*"]
-    return entry
-
-
-
-# ---------------------------------------------------------------- 配置有效性
-
-def _resolve_cmd(cmd: str):
-    """判断 command 是否可用：绝对路径看存在，裸命令看 PATH"""
-    if not cmd:
-        return None
-    c = str(cmd).strip().strip('"')
-    if c.startswith(("http://", "https://")):
-        return None                       # url 类型的 server，没有 command
-    p = Path(c)
-    if p.is_absolute():
-        return p if p.exists() else False
-    found = shutil.which(c)
-    return Path(found) if found else False
-
-
-def verify_mcp_configs():
-    """逐条检查 MCP 配置里的路径是否真实存在。
-       换机器 / 换 Python 环境后最容易失效的就是这些绝对路径。"""
-    state = scan()
-    broken, ok_count = [], 0
-    for server, per in state["mcp"].items():
-        for aid, entries in per.items():
-            cfg = entries[0]["cfg"]
-            problems = []
-
-            cmd = cfg.get("command")
-            if cmd:
-                r = _resolve_cmd(str(cmd))
-                if r is False:
-                    problems.append(f"命令找不到：{cmd}")
-
-            for a in (cfg.get("args") or []):
-                a = str(a)
-                low = a.lower()
-                # 只检查看起来像脚本/程序的参数
-                if low.endswith((".py", ".js", ".mjs", ".cjs", ".exe", ".bat", ".cmd")):
-                    if not Path(a).is_file():
-                        problems.append(f"文件不存在：{a}")
-
-            if problems:
-                broken.append({
-                    "server": server, "agent": aid,
-                    "file": entries[0].get("file"),
-                    "problems": problems,
-                })
-            else:
-                ok_count += 1
-
-    return {"ok": ok_count, "broken": broken, "total": ok_count + len(broken)}
-
-
-def act_verify_mcp(payload):
-    r = verify_mcp_configs()
-    if not r["broken"]:
-        return True, f"全部 {r['total']} 条 MCP 配置的路径都有效"
-    lines = [f"{len(r['broken'])}/{r['total']} 条配置有问题："]
-    for b in r["broken"][:10]:
-        lines.append(f"  {b['server']} @ {b['agent']}：" + "；".join(b["problems"]))
-    return False, "\n".join(lines)
-
-
-def act_mcp_sync(payload):
-    """把某 server 的配置复制到其它 agent。
-       支持 JSON / JSONC / TOML；YAML 结构差异大，跳过并提示手改。"""
-    server = payload["server"]
-    targets = payload.get("targets") or []
-    state = scan()
-    per = state["mcp"].get(server) or {}
-    if not per:
-        return False, f"没有找到 {server} 的配置"
-    src_agent = max(per.keys(), key=lambda a: len(per[a]))
-    src_cfg = per[src_agent][0]["cfg"]
-    raw = {k: v for k, v in src_cfg.items() if k in ("command", "args", "url", "type", "env")}
-
-    added, had, skipped, failed = [], [], [], []
-    for aid in targets:
-        a = get_agent(aid)
-        if not a:
-            failed.append(f"{aid}: 不存在")
-            continue
-        json_f = next(((fn, f) for fn, f in a["mcp_files"] if f == "json"), None)
-        toml_f = next(((fn, f) for fn, f in a["mcp_files"] if f == "toml"), None)
-
-        # ---------- JSON / JSONC ----------
-        if json_f:
-            p = mcp_file_path(a["root"], json_f[0])
-            backup_path(p)
-            try:
-                d = load_json_any(p)
-                key = None
-                for k in MCP_TOP_KEYS:
-                    if isinstance(d.get(k), dict):
-                        key = k
-                        break
-                key = key or "mcpServers"
-                d.setdefault(key, {})
-                if server in d[key]:
-                    had.append(aid)
-                    continue
-                d[key][server] = _json_entry_for(p, server, raw)
-                text = json.dumps(d, ensure_ascii=False, indent=2) + "\n"
-                json.loads(text)                    # 写前校验
-                p.write_text(text, encoding="utf-8")
-                added.append(aid)
-            except Exception as e:
-                failed.append(f"{aid}: {e}")
-            continue
-
-        # ---------- TOML ----------
-        if toml_f:
-            p = mcp_file_path(a["root"], toml_f[0])
-            backup_path(p)
-            try:
-                import tomllib
-                txt = p.read_text(encoding="utf-8", errors="ignore")
-                parsed = tomllib.loads(txt)
-                existing = parsed.get("mcp_servers") or {}
-                if server in existing:
-                    had.append(aid)
-                    continue
-                block = _toml_block(server, raw)
-                # 追加到文件末尾，前面留空行
-                new_txt = txt.rstrip("\n")
-                if new_txt and not new_txt.endswith("\n\n"):
-                    new_txt += "\n\n"
-                else:
-                    new_txt += "\n"
-                new_txt += block + "\n"
-                tomllib.loads(new_txt)              # 写前校验整个文件
-                p.write_text(new_txt, encoding="utf-8")
-                added.append(aid)
-            except Exception as e:
-                failed.append(f"{aid}: {e}")
-            continue
-
-        skipped.append(aid)
-
-    parts = []
-    if added:
-        parts.append(f"已写入 {len(added)} 个：{', '.join(added)}")
-    if had:
-        parts.append(f"{len(had)} 个已有此项：{', '.join(had)}")
-    if skipped:
-        parts.append(f"{len(skipped)} 个格式不支持自动写（{', '.join(skipped)}），需手改")
-    if failed:
-        parts.append("失败：" + "；".join(failed))
-    ok = bool(added)
-    if ok:
-        log(f"mcp_sync {server} -> {added}")
-    return ok, "。".join(parts) or "没有可写入的目标"
 
 
 def _is_whole_linked(sd: Path) -> bool:
@@ -2822,11 +2102,10 @@ def act_agents_reset(payload):
 
 
 def act_agent_cleanup(payload):
-    """停用某个 agent：断开它的 skill 链接、清空它的 MCP 配置。
-       只动链接和配置文件，不碰中心库，也不碰 agent 本身。"""
+    """停用某个 agent：断开它的 skill 挂载链接（只删链接，不碰中心库、不碰 agent 配置）。"""
     aid = payload["agent"]
     a = get_agent(aid)
-    links, mcps = 0, []
+    links = 0
 
     if a["skills_dir"]:
         sd = Path(a["skills_dir"])
@@ -2841,39 +2120,8 @@ def act_agent_cleanup(payload):
                 if safe_remove_link(sd / e):
                     links += 1
 
-    for fn, fmt in a["mcp_files"]:
-        p = mcp_file_path(a["root"], fn)
-        if not p.is_file():
-            continue
-        backup_path(p)
-        try:
-            if fmt == "json":
-                d = json.loads(p.read_text(encoding="utf-8-sig"))
-                for k in ("mcpServers", "mcp"):
-                    if isinstance(d.get(k), dict) and d[k]:
-                        mcps.extend(d[k].keys())
-                        d[k] = {}
-                p.write_text(json.dumps(d, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-            else:
-                txt = p.read_text(encoding="utf-8", errors="ignore")
-                import re as _re
-                kept, skip = [], False
-                for ln in txt.splitlines(keepends=True):
-                    m = _re.match(r"^\s*\[\s*mcp_servers\s*\.", ln)
-                    if m:
-                        skip = True
-                        mcps.append("(toml)")
-                        continue
-                    if skip and ln.lstrip().startswith("["):
-                        skip = False
-                    if not skip:
-                        kept.append(ln)
-                p.write_text("".join(kept), encoding="utf-8")
-        except Exception as e:
-            return False, f"{fn} 处理失败：{e}"
-
-    log(f"agent_cleanup {aid}: 断开 {links} 个链接，清空 MCP {len(mcps)} 项")
-    return True, f"{aid}：断开 {links} 处 skill 挂载，清空 {len(mcps)} 个 MCP 配置（原文件已备份）"
+    log(f"agent_cleanup {aid}: 断开 {links} 个 skill 挂载链接")
+    return True, f"{aid}：断开 {links} 处 skill 挂载链接"
 
 
 _push_lock = threading.Lock()
@@ -3121,11 +2369,7 @@ ACTIONS = {
     "skill_remove": act_skill_remove,
     "skill_set_agent": act_skill_set_agent,
     "skill_distribute": act_skill_distribute,
-    "mcp_remove": act_mcp_remove,
-    "mcp_dedup": act_mcp_dedup,
-    "verify_mcp": act_verify_mcp,
     "restore_backup": act_restore_backup,
-    "mcp_sync": act_mcp_sync,
     "set_agents": act_set_agents,
     "agent_add": act_agent_add,
     "agent_remove": act_agent_remove,

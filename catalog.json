@@ -64,9 +64,9 @@
       ]
     }
   },
-  "revision": 72,
+  "revision": 73,
   "skills": {
-    "agent-browser__skillhub": {
+    "agent-browser": {
       "categories": [
         "testing",
         "frontend"
@@ -248,7 +248,7 @@
         "frontend"
       ],
       "categories_auto": false,
-      "content_hash": "18eda2f6fc219f7a714ce5cfb811e09e942fe6c2d048ea1112155b5b61cc5352"
+      "content_hash": "14a85957f70d17cf3795c4457aab2777ae6831728f8418e326cfac9c36dd19c3"
     },
     "browser-skill": {
       "categories": [
@@ -441,7 +441,7 @@
         "ai-ml"
       ],
       "categories_auto": false,
-      "content_hash": "4ae8c8db3e525472b73672cc5d3fcf503a0b73ae2a24a22ca1d3fc68d02544de",
+      "content_hash": "ae93c2d8008870a14be9e1990261ebf7fd2d9eef54cb647ddcc8fde015306edf",
       "version": "1.0.0",
       "version_source": "frontmatter"
     },
@@ -753,7 +753,7 @@
         "frontend"
       ],
       "categories_auto": false,
-      "content_hash": "2759fa07f8bfed00ee228014c9dccbf6db7f5c27d8971ff34c9ca6384f2d2baf",
+      "content_hash": "4789c8b0d5ff29bb66457b74d4dcee53c784bb96fb2d54d5276dda2936834be3",
       "version": "2.0.0",
       "version_source": "frontmatter"
     },
@@ -918,18 +918,6 @@
       "content_hash": "32c6114a08cbe4074a03d73bd65ff4ddc876a386266a45f7f527c970dae95bf5",
       "version": "1.1.0",
       "version_source": "frontmatter"
-    },
-    "manage-skills": {
-      "categories": [
-        "core-orchestration"
-      ],
-      "categories_auto": false,
-      "content_hash": "06466d7ff1a2ac0ad0a9cb2d8246c2f6da312daaf653daabc6c0fee9811af43c",
-      "upstream": {
-        "ref": "https://github.com/xingkongliang/skills-manager.git",
-        "type": "git"
-      },
-      "upstream_source": "install-db"
     },
     "matplotlib": {
       "categories": [
@@ -1175,7 +1163,7 @@
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "14f4b6c3012f7f2fc762182351faff38ca56749f2fd3e1a65260f6dc69de6590",
+      "content_hash": "5cb38107b82186c8f5287fb88e14057aab24b6065c26827995a71cb0d283429b",
       "version": "1.7.1",
       "version_source": "frontmatter"
     },
@@ -1482,13 +1470,13 @@
         "type": "git"
       }
     },
-    "senior-developer__skillhub": {
+    "senior-developer": {
       "categories": [
         "software-engineering",
         "architecture"
       ],
       "categories_auto": false,
-      "content_hash": "5a890039ee2915a1dd05a74ba4940a0ee750577b291e9a49f0baf9c088dae118",
+      "content_hash": "e298d42f30f916b2646647f5aa4e44cfc873051118d11fc605e25ae4ce36f969",
       "version": "2.0.0",
       "version_source": "frontmatter"
     },
@@ -2207,6 +2195,6 @@
       "version_source": "frontmatter"
     }
   },
-  "updated": "2026-12-17 21:51:47",
+  "updated": "2026-12-20 02:55:14",
   "version": 1
 }

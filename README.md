@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/)
 [![Zero deps](https://img.shields.io/badge/dependencies-zero-success.svg)]()
-[![MCP](https://img.shields.io/badge/MCP-64_tools-8b5cf6.svg)]()
+[![MCP](https://img.shields.io/badge/MCP-61_tools-8b5cf6.svg)]()
 [![test](https://github.com/gjh66699/skills-manager/actions/workflows/test.yml/badge.svg)](https://github.com/gjh66699/skills-manager/actions/workflows/test.yml)
 [![Stars](https://img.shields.io/github/stars/gjh66699/skills-manager?style=social)](https://github.com/gjh66699/skills-manager/stargazers)
 
@@ -64,25 +64,21 @@ Install once. Every agent sees it instantly.
 - **Per-agent view** — toggle switch per agent, expand to pick exactly which skills to mount, select all / none
 - **Per-skill view** — 3D star map (default) or dense list; actions on hover
 - **Scan any directory or zip** — finds skills that never made it to the library
-- **MCP matrix** — rows = servers, columns = agents; config drift visible at a glance
-- **Diagnostics** — dead links, physical copies, un-adopted skills, config drift — each with a one-click fix
-- **Path verification** — checks every MCP config's `command` / `args` actually exist; catches breakage after switching Python or moving the repo
-- **Local machine scan** — finds installed AI tools by their exe, extracts icons from them, even if they have no MCP config yet
+- **Diagnostics** — dead links, physical copies, un-adopted skills — each with a one-click fix
+- **Local machine scan** — finds installed AI tools by their exe and extracts icons from them
 - **GitHub backup** — writes auto-commit, push happens in the background
 
 | Skill cards | Per-agent view |
 |---|---|
 | <img src="docs/skills.png" width="100%"> | <img src="docs/agents.png" width="100%"> |
 
-<img src="docs/mcp.png" width="100%" alt="MCP deployment matrix">
+**MCP server — 61 tools**
 
-**MCP server — 64 tools**
-
-Let your agent manage everything by itself. No dashboard needed, no HTTP service required — it imports `hub.py` directly.
+Let your agent manage skills by itself. No dashboard needed, no HTTP service required — it imports `hub.py` directly. Skills Manager only serves its own MCP server for skill management; it does **not** read, sync or modify other agents' MCP configuration files.
 
 > "which agents are missing skills?"
 > "I downloaded a skill to D:\Downloads\xxx.zip, install it"
-> "sync the playwright MCP config to every agent"
+> "validate every skill in the library"
 > "back up skills to github"
 
 ## Install
@@ -118,7 +114,7 @@ python hub.py --port 8899 --central "D:\my-skills"
 
 Every tool declares MCP `annotations` (`readOnlyHint` / `destructiveHint` / `idempotentHint` / `openWorldHint`),
 so an agent can tell a query from an irreversible write before calling it:
-**32 read-only · 18 destructive · 4 networked · 10 additive**.
+**31 read-only · 17 destructive · 4 networked · 9 additive**.
 
 ```bash
 python -m unittest discover -s tests -v    # self-check the tool schema
@@ -126,11 +122,10 @@ python -m unittest discover -s tests -v    # self-check the tool schema
 
 | Category | Tools |
 |---|---|
-| Query | `hub_overview` `list_agents` `list_skills` `agent_skills` `mcp_list` `git_status` |
+| Query | `hub_overview` `list_agents` `list_skills` `agent_skills` `git_status` |
 | Diagnose | `diagnose` `scan_path` `agent_probe` |
 | Skills (bulk) | `import_skill` `distribute_skills` `link_agent_skills` `adopt_agent_skills` `purge_broken_links` `set_agent_skills` |
 | Skills (single) | `mount_skill` `unlink_skill` `link_skill` `adopt_skill` `remove_skill` |
-| MCP | `mcp_sync` `mcp_remove` |
 | Agents | `set_agents` `agent_add` `agent_remove` `agents_reset` `agent_cleanup` |
 | Git | `git_init` `git_set_remote` `git_pull` `git_ignore_broken` `git_backup` |
 | Progressive loading | `search_skills` `get_skill_metadata` `get_skill_instructions` `list_skill_resources` `read_skill_resource` `list_categories` |
@@ -175,7 +170,7 @@ Logical metadata — categories, tags, dependencies, upstream, versions — live
 
 ## Read-only adapter
 
-`mcp_readonly.py` exposes 26 read-only tools for coordinators and workers that
+`mcp_readonly.py` exposes 27 read-only tools for coordinators and workers that
 must not modify the library. It refuses to start if any allowlisted tool is not
 annotated `readOnlyHint`, so a later annotation change fails closed instead of
 silently opening a write path.
@@ -205,8 +200,7 @@ Every agent gets its own way of limiting which skills it sees — one adapter, n
 ```bash
 python profiles.py plan                 # dry-run: converge all enabled agents to the Core Global Profile
 python profiles.py export saot          # dry-run: generate project-level configs from a profile
-python budget.py                        # per-agent resident-context estimate (skills + plugins + MCP schemas)
-python mcp_audit.py --probe             # measure MCP tool counts / schema bytes (explicit local probe)
+python budget.py                        # per-agent resident-context estimate (skills + plugins)
 ```
 
 `apply_profile` / `sync_global_core` / `export_project_config` default to `dry_run=true`;
@@ -232,9 +226,8 @@ real signals (`package.json`, `requirements.txt`, file types).
 
 **Any agent — there is no fixed list.**
 
-Detection reads config file **contents**, not filenames. Anything holding
-`mcpServers` / `mcp_servers` / `mcp` / `context_servers` / `extensions` is picked up,
-wherever it lives; skills are found by locating `skills/` directories.
+Detection looks for agent directories containing a `skills/` or `plugins/` folder — under `~`, in well-known
+locations, or wherever you point it. MCP configuration files are **not** read or written.
 
 Your agent missing from the list below? **Add Agent** takes any path — it probes the
 directory, reports what it found, and starts managing it. No allowlist, no code change.
@@ -246,18 +239,9 @@ directory, reports what it found, and starts managing it. No allowlist, no code 
 `Junie` `Mavis` `Antigravity` `minimax` `StepCode` `ZCode` `dsh` `.agents` `qoderworkcn`
 · plus Claude Desktop, Windsurf, Zed, Kiro, Cline, Roo, Continue, Goose, Amp
 
-| Config dialect | Auto-sync |
-|---|---|
-| `mcpServers` in `.json` | ✅ |
-| JSONC (comments + trailing commas) | ✅ |
-| `[mcp_servers]` in TOML | ✅ |
-| `servers` key | ✅ |
-| `type: "local"` + required `tools` | ✅ |
-| YAML `extensions` | manual |
-
-TOML writes are validated by re-parsing the whole file with `tomllib` before they land.
-Every write is backed up first — with a manifest recording the original path, so any single
-file can be rolled back. See [docs/MCP-SETUP.md](docs/MCP-SETUP.md) for copy-paste snippets.
+**MCP configuration is out of scope.** Skills Manager no longer manages, syncs or removes other agents' MCP server configs;
+its only MCP surface is its own stdio server (`mcp_server.py` / `mcp_readonly.py`). If you want to connect that server to an
+agent, configure it by hand — copy-paste snippets per agent are in [docs/MCP-SETUP.md](docs/MCP-SETUP.md).
 
 > **One caveat:** Electron-based apps (Antigravity) use Node's `Dirent.isDirectory()`, which
 > returns `false` for junctions — so those agents get **real copies** instead of links.
@@ -272,7 +256,7 @@ file can be rolled back. See [docs/MCP-SETUP.md](docs/MCP-SETUP.md) for copy-pas
 
 ## Limitations
 
-- Goose uses YAML, so MCP sync skips it (JSON/JSONC/TOML are written automatically)
+- Context budget numbers are conservative estimates, not exact tokenizer counts
 - Some agents link their whole `skills/` directory to the library — those can't be adjusted per skill
 - A directory counts as a skill if it contains `SKILL.md` (case-insensitive)
 
@@ -304,7 +288,7 @@ file can be rolled back. See [docs/MCP-SETUP.md](docs/MCP-SETUP.md) for copy-pas
                     └──────────┬───────────┘
               ┌───────────────┼───────────────┐
               ↓               ↓               ↓
-        ~/.workbuddy      ~/.codex        ~/.cursor    … 24 个 agent
+        ~/.workbuddy      ~/.codex        ~/.cursor    … 27 个 agent
           /skills          /skills         /skills
 ```
 
@@ -319,10 +303,8 @@ file can be rolled back. See [docs/MCP-SETUP.md](docs/MCP-SETUP.md) for copy-pas
 - **按 Agent 看** — 每个 agent 有独立开关，可展开逐个勾选挂载哪些 skill，全选/全不选
 - **按 Skill 看** — 默认 3D 技能星图：每个 skill 一颗星，名字相近的聚成一团，搜索直接飞到屏幕中心，点击聚焦看名字，再点看详情；可切换紧凑列表
 - **扫描任意目录或 zip** — 找出没进中心库的 skill，一键导入
-- **MCP 矩阵** — 行是 server、列是 agent，配置漂移一眼可见
-- **体检诊断** — 死链、实体副本、漏收编、配置漂移，每条都能一键修复
-- **路径校验** — 检查每条 MCP 配置的 `command` / `args` 是否真实存在，换 Python 环境或移动仓库后能立刻发现问题
-- **本机扫描** — 按 exe 找出已安装的 AI 工具并提取图标，即使它还没配 MCP
+- **体检诊断** — 死链、实体副本、漏收编，每条都能一键修复
+- **本机扫描** — 按 exe 找出已安装的 AI 工具并提取图标
 - **GitHub 备份** — 写操作自动 commit，后台推送
 
 **逻辑元数据（catalog.json）** — 不搬动、不复制技能目录
@@ -333,21 +315,21 @@ file can be rolled back. See [docs/MCP-SETUP.md](docs/MCP-SETUP.md) for copy-pas
 - **更新检测** — 本地漂移（content_hash 对比）+ 上游 GitHub commit 比对（`check_updates` / `check_upstream_updates`）
 - **项目技能配置** — 按项目声明技能集合，支持启用/禁用、依赖解析、导入导出、按目录信号推荐
 
-**MCP Server（64 个工具）**
+**MCP Server（61 个工具）**
 
 每个工具都声明了 MCP `annotations`（`readOnlyHint` / `destructiveHint` / `idempotentHint` / `openWorldHint`），
 agent 调用前就能分清哪些是查询、哪些会改磁盘且不可逆：
-**32 个只读 · 18 个破坏性 · 4 个联网 · 10 个只增不改**。
+**31 个只读 · 17 个破坏性 · 4 个联网 · 9 个只增不改**。
 
 ```bash
 python -m unittest discover -s tests -v    # 自检工具定义
 ```
 
-让 agent 直接管理，不需要打开面板，也不依赖 HTTP 服务常驻。直接 `import hub.py` 复用函数。
+让 agent 直接管理技能，不需要打开面板，也不依赖 HTTP 服务常驻。直接 `import hub.py` 复用函数。Skills Manager 只对外提供自己的 MCP Server（用于技能管理），**不再读取、同步或修改其他 Agent 的 MCP 配置文件**。
 
 > 帮我看看哪些 agent 缺 skill
 > 我刚下了个 skill 放在 D:\下载\xxx.zip，帮我装上
-> 把 playwright 这个 MCP 配置同步到所有 agent
+> 帮我校验一下所有 skill 的格式
 > skill 备份一下推到 github
 
 ### 安装
@@ -392,8 +374,8 @@ python hub.py --port 8899 --central "D:\my-skills"
 }
 ```
 
-重启 agent 后就能用自然语言管理。共 64 个工具，其中 32 个只读、18 个破坏性、
-4 个联网、10 个只增不改。每个工具都带 MCP `annotations`，调用方能在调用前
+重启 agent 后就能用自然语言管理技能。共 61 个工具，其中 31 个只读、17 个破坏性、
+4 个联网、9 个只增不改。每个工具都带 MCP `annotations`，调用方能在调用前
 分清查询和不可逆写入。
 
 **Docker 运行**：
@@ -406,7 +388,7 @@ docker run --rm -i skills-manager          # stdio MCP server，直接收发 JSO
 镜像基于 `python:3.12-slim`，只带 MCP 服务端（`mcp_server.py`、`hub.py`、`catalog.py`、`catalog.json`），
 内置一个示例技能在 `/data/skills`；要管真实中心库就把自己的库挂载到 `/data/skills`。
 
-只要读权限的场景用只读适配器（28 个只读工具，任何写工具都不注册，
+只要读权限的场景用只读适配器（27 个只读工具，任何写工具都不注册，
 白名单工具若未标注只读则拒绝启动）：
 
 ```json
@@ -423,7 +405,8 @@ docker run --rm -i skills-manager          # stdio MCP server，直接收发 JSO
 各家 agent 的配置**格式和字段名都不一样**，逐家的可复制片段见
 **[docs/MCP-SETUP.md](docs/MCP-SETUP.md)** —— 覆盖 25+ 个 agent，包括
 Zed 的 `context_servers`、OpenCode 的 `mcp` + 数组 command、Copilot 的 `type: local` + 必填 `tools`、
-Codex 的 TOML、Goose 的 YAML。
+Codex 的 TOML、Goose 的 YAML。这份文档只作为**手动把自己接入 skills-manager MCP Server** 的参考；
+Skills Manager 不再管理外部 MCP 配置。
 
 ### 渐进式技能加载
 
@@ -453,14 +436,13 @@ Agent 不该把整个技能库塞进上下文。技能分三层按需返回，�
 | `whole_dir_link` | skills 目录整体指向中心库的 Agent | 报告为 `dir-link`；优先用原生 `config_filter` 收敛，否则先 `--dry-run` 预览切换为逐技能 junction |
 | `config_filter`（可选） | Antigravity `skills.json`、Codex `[[skills.config]]`、Claude `skillOverrides`、Copilot `disabledSkills`、OpenCode `permission.skill` | 原生白名单/开关，不搬文件 |
 
-**Core Global Profile（core-global）**：27 个通用高频技能组成的全局常驻基线，天然排除 `scope: project-only`；
+**Core Global Profile（core-global）**：30 个通用高频技能组成的全局常驻基线（含 `orca-cli` / `orca-team-local` / `orchestration`），天然排除 `scope: project-only`；
 不在基线里的技能仍可通过 `skills-manager-readonly` MCP 的 L1/L2/L3 按需读取。
 
 ```bash
 python profiles.py plan                 # dry-run：全 Agent 收敛到全局基线的计划
 python profiles.py export saot          # dry-run：从项目 Profile 生成项目级配置
-python budget.py                        # 全 Agent 原生常驻上下文预算估算（技能 + 插件 + MCP schema）
-python mcp_audit.py --probe             # 显式探测本机 MCP 工具数与 schema 体积
+python budget.py                        # 全 Agent 原生常驻上下文预算估算（技能 + 插件）
 ```
 
 `apply_profile` / `sync_global_core` / `export_project_config` 默认 `dry_run=true`，
@@ -479,25 +461,15 @@ python catalog.py seed        # 从 frontmatter 补全分类
 
 ### 支持的 agent（不维护固定名单）
 
-agent 是**自动探测**的，按**文件内容**判断而非固定文件名：任何配置里只要含
-`mcpServers` / `mcp_servers` / `mcp` / `context_servers` / `extensions` 就认，
-skill 按 `skills/` 目录识别。
+agent 是**自动探测**的：扫描用户目录与已知位置中包含 `skills/` 或 `plugins/` 目录的 Agent，
+也可以手动添加任意路径。**不读取、不写入**任何 Agent 的 MCP 配置文件。
 
 **名单里没有你的 agent？** 用「添加 Agent」填任意路径 —— 先探测目录、报告找到什么，
 再纳入管理。不需要改代码，也没有白名单。
 
-| 配置方言 | 自动同步 |
-|---|---|
-| `.json` 里的 `mcpServers` | ✅ |
-| JSONC（带注释、尾逗号） | ✅ |
-| TOML 的 `[mcp_servers]` | ✅ |
-| `servers` 键 | ✅ |
-| `type: "local"` + 必填 `tools` | ✅ |
-| YAML `extensions` | 手动 |
-
-写 TOML 前会用 `tomllib` 重新解析整个文件验证，确认能读回来才落盘。
-每次写入都先备份并记录原始路径，可以单文件回滚。各格式的照抄样例见
-[docs/MCP-SETUP.md](docs/MCP-SETUP.md)。
+**外部 MCP 配置不归它管**：Skills Manager 不再管理、同步或移除其他 Agent 的 MCP 配置，
+唯一对外提供的是自己的 stdio MCP Server（`mcp_server.py` / `mcp_readonly.py`）。
+如需把该 Server 接到某个 Agent，只能按 [docs/MCP-SETUP.md](docs/MCP-SETUP.md) 手动配置。
 
 > 本机构建时自动探测到 27 个 agent —— 这只是「这台机器装了哪些」，不是能力上限。
 
@@ -510,8 +482,8 @@ skill 按 `skills/` 目录识别。
 
 ### 已知限制
 
-- Goose 用 YAML，MCP 同步会跳过（JSON / JSONC / TOML 都能自动写入）
-- 部分 agent 的 `skills/` 目录整体就是中心库的 junction，无法逐项调整
+- 上下文预算为保守估算，不是目标 Agent 分词器的精确 token 数
+- 部分 agent 的 `skills/` 目录整体就是中心库的 junction，需要靠原生 config_filter 或 `profiles.py` 收敛
 - 扫描以「目录含 `SKILL.md`」为判定标准（大小写不敏感）
 - 插件不纳入统一管理：各家插件依赖自己的 marketplace 与 `${PLUGIN_ROOT}` 环境变量，搬过去会失效
 

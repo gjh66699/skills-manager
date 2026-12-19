@@ -27,7 +27,7 @@ EXPECTED_ALLOW = {
     "get_skill_instructions", "list_skill_resources", "read_skill_resource",
     "validate_skill", "detect_duplicates", "check_dependencies", "check_compatibility",
     "detect_conflicts", "metadata_coverage", "check_updates",
-    "diagnose", "mcp_list", "mount_strategies", "context_budget",
+    "diagnose", "mount_strategies", "context_budget",
     "list_projects", "get_project_profile", "export_project_profile",
     "recommend_skills_for_project", "verify_project_effect",
     "list_catalog_backups", "verify_catalog_backup",
@@ -189,28 +189,6 @@ class TestProfilePositioning(unittest.TestCase):
         self.assertEqual(r.get("positioning"), "discovery-and-recommendation-resource-set")
         self.assertIn("不是 Agent 能力白名单", r.get("explanation", ""))
         self.assertIn("不限制", r.get("explanation", ""))
-
-
-class TestCfgFingerprintAgentArg(unittest.TestCase):
-    """按 agent 传自身名字的参数不算配置漂移；真正的路径差异仍要报。"""
-
-    def _cfg(self, args):
-        return {"type": "stdio", "command": "node.exe", "args": args}
-
-    def test_per_agent_arg_is_normalized(self):
-        base = "C:/x/workbuddy-bridge-installed/bin/shared.mjs"
-        a = hub.cfg_fingerprint(self._cfg([base, "antigravity"]), "antigravity")
-        b = hub.cfg_fingerprint(self._cfg([base, "codex"]), "codex")
-        self.assertEqual(a, b)
-        # 不传 agent_id 时仍按字面不同
-        self.assertNotEqual(hub.cfg_fingerprint(self._cfg([base, "antigravity"])),
-                            hub.cfg_fingerprint(self._cfg([base, "codex"])))
-
-    def test_real_path_difference_still_detected(self):
-        a = hub.cfg_fingerprint(self._cfg(["C:/x/backend/studio_mcp.py", "Codex"]), "codex")
-        b = hub.cfg_fingerprint(self._cfg(["C:/x/release/win-unpacked/resources/backend/studio_mcp.py"]),
-                                "workbuddy")
-        self.assertNotEqual(a, b)
 
 
 class TestListBackupsFilter(unittest.TestCase):

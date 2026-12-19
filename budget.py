@@ -6,7 +6,7 @@
 - 本模块量的是「各 Agent 启动时原生注入的常驻开销」：
     技能清单（name + path + description + 冗余多语言 frontmatter 字段）
   + 插件技能（plugins/*/skills/*/SKILL.md）
-  + MCP 工具 schema（来自 mcp_audit 的探测缓存，未探测标 unknown）
+  （不再统计 MCP 工具 schema：外部 MCP 配置不在本仓库管理范围内）
 
 估算规则（与 measure_loading 一致，只用于判断量级）：
   ASCII 约 4 字符/token（下界）~ 3 字符/token（上界）；中文 0.5~1.5 token/字。
@@ -168,7 +168,7 @@ def _level(hi: int, thresholds: dict) -> str:
 
 
 def audit_agent(agent, cen: list[str] | None = None, thresholds: dict | None = None,
-                mcp_by_agent: dict | None = None, simulate_names: list[str] | None = None,
+                simulate_names: list[str] | None = None,
                 project_only: set[str] | None = None) -> dict:
     thresholds = dict(thresholds or DEFAULT_THRESHOLDS)
     cen = cen if cen is not None else ms.central_names()
@@ -195,22 +195,8 @@ def audit_agent(agent, cen: list[str] | None = None, thresholds: dict | None = N
     p_lo = sum(r["lo"] for r in pl)
     p_hi = sum(r["hi"] for r in pl)
 
-    mcp = None
-    if mcp_by_agent is not None:
-        b = mcp_by_agent.get(agent["id"])
-        if b:
-            mcp = {"servers": b.get("servers", 0), "tools": b.get("tools", 0),
-                   "schema_bytes": b.get("schema_bytes", 0),
-                   "lo": b.get("token_est_low", 0), "hi": b.get("token_est_high", 0),
-                   "unreachable": b.get("unreachable") or [],
-                   "unknown": b.get("unknown") or []}
-        else:
-            # 该 Agent 没有任何 MCP server 配置 → 常驻 0，不是 unknown
-            mcp = {"servers": 0, "tools": 0, "schema_bytes": 0, "lo": 0, "hi": 0,
-                   "unreachable": [], "unknown": [], "none": True}
-
-    total_lo = s_lo + p_lo + (mcp["lo"] if mcp else 0)
-    total_hi = s_hi + p_hi + (mcp["hi"] if mcp else 0)
+    total_lo = s_lo + p_lo
+    total_hi = s_hi + p_hi
     excluded_po = sorted(n for n in dirs if n in project_only)
     return {
         "agent": agent["id"],
@@ -224,13 +210,12 @@ def audit_agent(agent, cen: list[str] | None = None, thresholds: dict | None = N
                    "redundant_fields": sorted(redundant)[:20], "redundant_count": len(redundant)},
         "plugins": {"count": len(pl), "lo": p_lo, "hi": p_hi,
                     "names": [f"{r['plugin']}/{r['dir']}" for r in pl]},
-        "mcp": mcp,
         "total_lo": total_lo, "total_hi": total_hi,
         "level": _level(total_hi, thresholds),
         "thresholds": thresholds,
         "project_only_visible": excluded_po,
         "notes": ["Token 为估算区间（ASCII 4~3 字符/token，中文 0.5~1.5 token/字），不是模型真实计费值",
-                  "MCP 工具 schema 体积来自 mcp_audit 探测缓存；未探测的 server 未计入"],
+                  "只统计技能清单（name+path+description+冗余多语言字段）与插件技能；不含 MCP 工具 schema"],
     }
 
 
@@ -239,11 +224,6 @@ def audit(agent: str = "", include_disabled: bool = False, thresholds: dict | No
     """全 Agent / 单 Agent 预算报告。simulate: {agent_id: [names]} 用于 dry-run 推演。"""
     cen = ms.central_names()
     project_only = set(hub.project_only_names())
-    try:
-        import mcp_audit
-        mcp_by_agent = mcp_audit.summary().get("by_agent") or {}
-    except Exception:
-        mcp_by_agent = {}
     agents = hub.discover_agents()
     rows = []
     for a in agents:
@@ -252,7 +232,7 @@ def audit(agent: str = "", include_disabled: bool = False, thresholds: dict | No
         if not agent and not include_disabled and not hub.is_enabled(a["id"], hub.load_agents_cfg()):
             continue
         sim = (simulate or {}).get(a["id"]) if simulate else None
-        rows.append(audit_agent(a, cen, thresholds, mcp_by_agent, sim, project_only))
+        rows.append(audit_agent(a, cen, thresholds, sim, project_only))
     rows.sort(key=lambda r: -r["total_hi"])
     return {
         "ok": True,
@@ -267,8 +247,8 @@ def audit(agent: str = "", include_disabled: bool = False, thresholds: dict | No
             "max_agent": rows[0]["agent"] if rows else None,
             "max_total_hi": rows[0]["total_hi"] if rows else 0,
         },
-        "note": "常驻上下文估算：技能 name+path+description（含冗余多语言字段）+ 插件技能 + MCP 工具 schema；"
-                "区间估算，非真实计费值。",
+        "note": "常驻上下文估算：技能 name+path+description（含冗余多语言字段）+ 插件技能；"
+                "区间估算，非真实计费值。不含 MCP 工具 schema（外部 MCP 已不归本仓库管理）。",
     }
 
 
@@ -303,11 +283,9 @@ def compare(plan: dict) -> dict:
 
 
 def _fmt_row(r: dict) -> str:
-    mcp = r["mcp"]
-    mcp_s = f"{mcp['lo']}~{mcp['hi']}" if mcp else "unknown"
     return (f"  {r['agent']:14} {r['strategy']:19} vis={r['visible_count']:3} "
             f"skills={r['skills']['lo']:5}~{r['skills']['hi']:<5} "
-            f"plugins={r['plugins']['count']:2} mcp={mcp_s:12} "
+            f"plugins={r['plugins']['count']:2} "
             f"TOTAL={r['total_lo']:5}~{r['total_hi']:<5} [{r['level']}]")
 
 

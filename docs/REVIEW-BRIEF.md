@@ -1,5 +1,7 @@
 # Skills Manager 评审简报
 
+> **2026-12-20 更新**：已彻底移除「管理其他 Agent 的 MCP 配置」功能（删除 `mcp_audit.py` 与 `mcp_sync` / `mcp_remove` / `mcp_list` 工具、UI 的 MCP 矩阵页、相关测试），回归纯 Skills 管理；对外仅保留自身 MCP Server（`mcp_server.py` 61 工具：31 只读 / 17 破坏性 / 4 联网 / 9 只增不改；`mcp_readonly.py` 27 只读）。全局基线恢复 `orca-cli` / `orca-team-local` / `orchestration` 后共 30 个技能。下文保留为历史评审记录，旧数字（64 工具 / 28 只读 / 27 基线 / MCP 审计）均已过时。
+
 > 用途：发给外部模型做独立评审。本文档自包含——评审方看不到这台机器，所有结论都附了实测数据。
 > 更新：2026-12-19 全 Agent 挂载策略 / Core Global Profile / 上下文预算审计 / MCP 体积审计
 > 评审对象：`catalog.py` / `mcp_server.py` / `mcp_readonly.py` / `sm_lock.py` / `agent-context-protocol`
@@ -29,11 +31,11 @@
 
 | 层 | 文件 | 行数 | 职责 |
 |---|---|---|---|
-| 物理层 | `hub.py` | 3428 | 扫描、junction 管理、诊断、MCP 配置同步、git 备份、HTTP 服务 |
+| 物理层 | `hub.py` | 3428 | 扫描、junction 管理、诊断、git 备份、HTTP 服务（2026-12-20 已移除 MCP 配置同步） |
 | 逻辑层 | `catalog.py` + `catalog.json` | 2522 | 分类、标签、依赖、上游、版本、校验、去重、冲突、兼容性、项目配置 |
 | 锁 | `sm_lock.py` | 114 | 跨进程 + 跨线程互斥 |
-| 策略层 | `mount_strategies.py` + `profiles.py` + `budget.py` + `mcp_audit.py` | 778 / 414 / 352 / 353 | 挂载策略适配器、Core Global/项目 Profile、常驻预算估算、MCP 工具体积审计 |
-| 接口层 | `mcp_server.py`（64 工具：32 只读 / 18 破坏性 / 4 联网 / 10 只增不改）、`mcp_readonly.py`（28 只读） | 1225 / 106 | MCP stdio，零第三方依赖 |
+| 策略层 | `mount_strategies.py` + `profiles.py` + `budget.py` | 778 / 414 / 352 | 挂载策略适配器、Core Global/项目 Profile、常驻预算估算（技能+插件；MCP 工具体积审计已随 mcp_audit.py 删除） |
+| 接口层 | `mcp_server.py`（61 工具：31 只读 / 17 破坏性 / 4 联网 / 9 只增不改）、`mcp_readonly.py`（27 只读） | 1225 / 106 | MCP stdio，零第三方依赖（仅自用技能管理接口，不管理外部 MCP 配置） |
 | 协作规范 | 中心库技能 `agent-context-protocol` | — | 简报、渐进加载、账本、凭据 |
 
 **明确不碰**：中心库的 `skills-manager.db` 属于另一个桌面程序，本轮只读不写。
@@ -120,7 +122,7 @@
 | 项 | 结果 | 证据 |
 |---|---|---|
 | 开源技能安装 | 中心库 66 → 116（10 个仓库，固定 commit；全局 25 / 项目专用 25） | `docs/OPEN-SOURCE-SKILLS-INSTALL-REPORT.md`、`backup/skills-install-20261217/` |
-| 只读适配器补齐 | 18 → 25 个工具：新增 `detect_conflicts` `metadata_coverage` `verify_project_effect` `diagnose` `mcp_list` `list_catalog_backups` `verify_catalog_backup`；明确排除 `git_status`（remote URL 可能含凭据）、`agent_probe` / `scan_path`（任意路径探测） | `tests/test_management_wrapup.py`（单元 + 子进程端到端） |
+| 只读适配器补齐 | 18 → 25 个工具：新增 `detect_conflicts` `metadata_coverage` `verify_project_effect` `diagnose` `list_catalog_backups` `verify_catalog_backup` 等（`mcp_list` 已随 MCP 配置管理移除）；明确排除 `git_status`（remote URL 可能含凭据）、`agent_probe` / `scan_path`（任意路径探测） | `tests/test_management_wrapup.py`（单元 + 子进程端到端） |
 | 元数据核实 | categories 116/116；补出 `agent-reach` / `ppt-master` 的 metadata 来源；清除 6 条把渠道名（marketplace/skillhub）当 upstream 的伪记录；tags 56/116、version 42/116、license 71/116、upstream_ref 64/116、depends_on 0/116 保持 unknown | `metadata_coverage`、`test_metadata_official_repository` 等 |
 | Profile 定位 | 明确为**按需发现与推荐技能的资源集合，不是能力白名单**；不限制 Agent 可访问范围；`verify_project_effect` 返回 `positioning=discovery-and-recommendation-resource-set` | `catalog.py`、MCP 工具描述、README、协议技能 |
 | 开放研究原则 | 写入 `agent-context-protocol`：Skills 是能力补充，不限制 Agent 的自主研究、算法选择、工具创造、技术决策；`required_skills` 是下限不是上限 | 中心库技能 `agent-context-protocol/SKILL.md` |
@@ -146,12 +148,12 @@
 | 挂载策略适配器 | `mount_strategies.py`：统一识别 `per_skill_junction` / `copy_mount` / `whole_dir_link` / `none`；`config_filter` 方言（Antigravity skills.json、Codex TOML、Claude/Copilot settings、OpenCode permission.skill）；所有 apply 默认 dry-run，写前备份，移除链接/副本记 `mount_<agent>.json` 可回滚 | `tests/test_strategies_budget.py`（15 项） |
 | `COPY_MOUNT_AGENTS` 修复 | `hub.act_skill_set_agent` 支持只能复制的 Agent：补副本、链接换实体、受管副本移 `backup/<ts>/`、自定义目录保留 | `TestCopyMount` |
 | 整目录链接口径 | `check_agent_loading.py` 复用 `dir-link`：9 个整目录链接 Agent 显示 `{"dir-link": 116}`，不再误报 `{"copy":115}`；`link_kind` 兼容 POSIX symlink | `TestWholeDirLink` |
-| Core Global Profile | 27 个通用高频技能（排除 project-only）；`profiles.plan_global_core` 16 个启用 Agent dry-run：antigravity 走 skills.json include_only（保留整目录链接），15 个逐个 junction Agent 只摘多余链接 | `python profiles.py plan` |
-| 上下文预算 | `budget.py`：可见技能 name+path+description + 插件技能 + MCP schema，按 15k/18k/20k 分级；改造前 16 个启用 Agent 全部 high/critical（90~116 技能 ≈ 12k~23k tokens；MCP schema 另占 7k~74k） | `python budget.py` / `--plan` |
-| MCP 体积审计 | `mcp_audit.py --probe`：实测 19 个 server；heavy：tripo 26/61.3KB、spacecraft-reverb-delay 31/38.0KB、skills-manager 59/28.7KB、opengame 15/27.1KB、blender 13/29.2KB、playwright 25/21.3KB、audio-downloader 23/9.9KB；不可达：unreal-mcp(404)/meshy(timeout)/meshy-dcc/box/openmotion/cua_repl(停用) | `python mcp_audit.py` |
-| 校验增强 | `validate_skill`：UTF-8 BOM（`senior-developer__skillhub`）、description>200（84 个）、冗余 `description_zh`/`description_en`（16/7 个）、目录名与 name 不一致（`agent-browser__skillhub`、`senior-developer__skillhub`）汇总 | `TestValidationEnhancements` |
-| 诊断增强 | `scan()` 新增：整目录链接、project-only 全局挂载、辅助目录同名重叠（antigravity `~/.gemini/config/skills` 7 个）、旧桌面版残留、MCP heavy/unreachable | `python -m unittest tests.test_strategies_budget` |
-| 文档/接口 | 主 MCP 64 工具、只读适配器 28 工具（新增 `mount_strategies`、`context_budget`；写侧 `apply_profile`/`sync_global_core`/`export_project_config` 默认 dry-run）；UI 逻辑面板新增「上下文常驻预算」 | `check_handshake.py`、README |
+| Core Global Profile | 30 个通用高频技能（含 `orca-cli` / `orca-team-local` / `orchestration`，排除 project-only）；`profiles.plan_global_core` 16 个启用 Agent dry-run：antigravity 走 skills.json include_only=30（保留整目录链接，exclude 会移除已回到基线的名字），15 个逐个 junction Agent 补齐 3 个链接 | `python profiles.py plan` |
+| 上下文预算 | `budget.py`：可见技能 name+path+description + 插件技能（2026-12-20 起不再计入 MCP schema），按 15k/18k/20k 分级；改造前 16 个启用 Agent 全部 high/critical（90~116 技能 ≈ 12k~23k tokens） | `python budget.py` / `--plan` |
+| MCP 体积审计（已移除） | 2026-12-20 随「移除外部 MCP 配置管理」删除 `mcp_audit.py`、UI 入口、MCP 矩阵页与相关测试；历史数据不再维护 | — |
+| 校验增强 | `validate_skill`：UTF-8 BOM、description>200、冗余 `description_zh`/`description_en`、目录名与 name 不一致汇总；2026-12-20 已修复 BOM（senior-developer）与目录名对齐（`senior-developer`、`agent-browser`），其余 warning 保留人工确认 | `TestValidationEnhancements` |
+| 诊断增强 | `scan()` 新增：整目录链接、project-only 全局挂载、辅助目录同名重叠（antigravity `~/.gemini/config/skills` 7 个）、旧桌面版残留（MCP 相关诊断已随功能移除） | `python -m unittest tests.test_strategies_budget` |
+| 文档/接口 | 主 MCP 61 工具、只读适配器 27 工具（含 `mount_strategies`、`context_budget`；写侧 `apply_profile`/`sync_global_core`/`export_project_config` 默认 dry-run）；UI 逻辑面板「上下文常驻预算」 | `check_handshake.py`、README |
 
 ---
 
@@ -159,7 +161,7 @@
 
 ```
 python -m unittest discover -s tests    # 139 个测试全过
-python tests/check_handshake.py         # 64 工具，annotations 全部合法
+python tests/check_handshake.py         # 61 工具，annotations 全部合法
 ```
 
 | 测试文件 | 数量 | 覆盖 |
@@ -171,7 +173,7 @@ python tests/check_handshake.py         # 64 工具，annotations 全部合法
 | `test_tools.py` | 15 | 工具 schema、annotations、渐进加载工具只读 |
 | `test_management_wrapup.py` | 14 | 只读适配器范围/端到端、嵌套来源提取、渠道伪来源、Profile 定位 |
 | `test_maintenance_review.py` | 19 | 搜索排序、related 关系、冲突口径、Profile 推荐、本地/上游更新检测、安全加固、tmp 清理边界 |
-| `check_handshake.py` | — | MCP 协议握手 + 64 工具 |
+| `check_handshake.py` | — | MCP 协议握手 + 61 工具 |
 
 ---
 
@@ -186,7 +188,7 @@ python tests/check_handshake.py         # 64 工具，annotations 全部合法
 | 运行时加载行为 | **由 Dot 负责** | 本轮不做；静态检查只能确认目录可见与挂载方式 |
 | 协议强制 / Orca 接入 | **由 Dot 负责** | `agent-context-protocol` 是规范 + 校验脚本；接入由 Orca 环境维护者决定 |
 | 中心库 git 推送 | **未做** | 工作区有 50 个新技能目录 + agent-context-protocol 改动，未提交、未推送（需用户授权） |
-| 只读适配器 | **已完成** | 28 个只读工具；排除 4 个只读工具（git_status/agent_probe/scan_path 有信息泄露或任意路径探测；check_upstream_updates 需联网） |
+| 只读适配器 | **已完成** | 27 个只读工具；排除 4 个只读工具（git_status/agent_probe/scan_path 有信息泄露或任意路径探测；check_upstream_updates 需联网） |
 
 ---
 
@@ -255,18 +257,17 @@ python E:\dev_cache\agent\agent-skills\skills\agent-context-protocol\scripts\che
 | 文件 | 行数 | 说明 |
 |---|---|---|
 | `catalog.py` | 2522 | 逻辑元数据层 |
-| `catalog.json` | — | 元数据存储，116 技能 + 2 项目配置，revision 72 |
-| `hub.py` | 3428 | 物理层 + HTTP 端点 |
-| `mcp_server.py` | 1225 | 64 个 MCP 工具 |
-| `mcp_readonly.py` | 106 | 28 个只读工具适配器（排除 4 个） |
+| `catalog.json` | — | 元数据存储，115 技能 + 2 项目配置（2026-12-20 归档 manage-skills） |
+| `hub.py` | 3428 | 物理层 + HTTP 端点（已移除 MCP 配置管理） |
+| `mcp_server.py` | 1225 | 61 个 MCP 工具（仅自身技能管理接口） |
+| `mcp_readonly.py` | 106 | 27 个只读工具适配器（排除 4 个） |
 | `mount_strategies.py` | 778 | 挂载策略适配器（策略识别 / 计划 / 执行 / 回滚） |
 | `profiles.py` | 414 | Core Global Profile、项目级配置导出（默认 dry-run） |
 | `budget.py` | 352 | 全 Agent 原生上下文常驻预算审计 |
-| `mcp_audit.py` | 353 | MCP 工具体积探测（--probe）与汇总 |
 | `sm_lock.py` | 114 | 跨进程 + 跨线程锁 |
 | `check_agent_loading.py` | 156 | 框架加载行为静态检查（dir-link 口径） |
 | `measure_loading.py` | 122 | 三种口径测量 |
-| `tests/*.py` | 2317 | 139 个测试 |
+| `tests/*.py` | — | 136 个测试 |
 | `docs/OPEN-SOURCE-SKILLS-INSTALL-REPORT.md` | — | 开源技能安装与交接报告 |
 | 中心库 `agent-context-protocol/` | — | SKILL.md + 5 references + 1 script |
 

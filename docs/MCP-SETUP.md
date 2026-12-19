@@ -1,9 +1,11 @@
-# MCP 配置通用指南
+# MCP 配置通用指南（仅手动接入参考）
 
-给市面上各类 AI agent 配置 MCP server 时，**文件位置、语法、字段名全都不一样**。
+给市面上各类 AI agent **手动**配置 MCP server 时，**文件位置、语法、字段名全都不一样**。
 这份文档按「格式族」归类，给你可以直接照抄的写法。
 
-> 本文以配置 `skills-manager` 为例，换别的 server 只改名字和命令。
+> **范围说明**：Skills Manager 已经**不再管理、同步或修改任何 Agent 的 MCP 配置**（没有 MCP 管理面板、没有 `mcp_sync` / `mcp_remove` / `mcp_list` 工具）。
+> 本文只用于你想**手动**把 `skills-manager` 自己的 MCP Server 接进某个 Agent 时照抄；程序不会替你写这些文件。
+> 本文以配置 `skills-manager` 为例。
 
 ## 先确认两个值
 
@@ -281,35 +283,16 @@ extensions:
 
 ---
 
-# skills-manager 怎么处理这些差异
+# 这些差异现在由谁处理
 
-**不需要你手工登记。** 探测逻辑按**内容**识别，不依赖文件名：
+**由你手动处理。** Skills Manager 现在只识别包含 `skills/` 或 `plugins/` 目录的 Agent 来管理技能；
+它不扫描 MCP 配置文件、不读取其中内容，也不会写入或删除任何 MCP 条目。
+下表仅供你手工合并配置时对照格式：
 
-1. 扫描目录里的 `.json` / `.jsonc` / `.toml` / `.yaml` 文件
-2. 检查是否含 MCP 顶层键（`mcpServers` / `mcp_servers` / `mcp` / `context_servers` / `extensions` / `servers`）
-3. 检查条目里是否有 `command` / `url` / `type` 之类的字段
-
-所以：
-
-- 改名、换位置、新增 agent —— 只要配置放在它自己的目录下，**自动就能认出来**
-- JSONC 的注释会自动剥离，尾逗号自动处理
-- `command` 是数组的会被拆成命令 + 参数
-- `type: local/remote` 会归一成 stdio/http
-- `environment` / `env` / `envs` 都认
-
-**识别不到的情况**：配置不在 `~/.xxx` 布局下（比如 VS Code 扩展的 globalStorage）。
-这时用面板 Agent 弹窗的「+ 添加」，填根目录即可。
-
-**MCP 同步的边界**：
-
-| 目标格式 | 能否自动写 | 说明 |
-|---|---|---|
-| JSON / JSONC | ✅ | 只改 MCP 那个键，其余配置一个字不动 |
-| Copilot 风格 | ✅ | 自动加 `type: "local"` 和必填的 `tools: ["*"]` |
-| TOML（Codex） | ✅ | 追加 `[mcp_servers.x]` 块，写前用 tomllib 校验整个文件 |
-| YAML（Goose） | ❌ | 层级缩进差异大，跳过并提示手改 |
-
-写 TOML 时会先备份原文件，再用 `tomllib` 解析一遍确认没写坏，才真正落盘。
+- JSONC 的注释、尾逗号：手工编辑时注意保留合法 JSON
+- `command` 写成数组（OpenCode）：按上面对应格式族的片段照抄
+- `type: local` + 必填 `tools`（Copilot / VS Code）：别忘了 `tools: ["*"]`
+- 任何 Agent 的 MCP 配置改完都必须**完全重启该 Agent** 才生效
 
 ---
 
@@ -326,10 +309,10 @@ MCP 配置是**启动时读取**的，必须**完全退出再打开**那个 agen
 
 **同一个 server 要在多个 agent 各配一份？**
 架构必然 —— 每个 agent 独立进程、各读各的配置，没有全局注册表。
-用面板 **MCP 页 → 同步到其它 agent**，一次写进所有兼容的 agent。
+Skills Manager 不再提供一键同步；请按上面各家片段手动复制配置，改完重启对应 Agent。
 
 **怎么确认配好了？**
-重启 agent 后问它：「列一下我现在有哪些 agent」—— 能列出全部 agent 就说明 skills-manager 的工具已加载。
+重启 agent 后问它：「列一下我现在有哪些 agent」—— 能列出全部 agent 就说明 skills-manager 的 MCP 工具已加载。
 
 ---
 

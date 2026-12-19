@@ -83,7 +83,7 @@ class TestKnownDangerousTools(unittest.TestCase):
     """几个公认会改磁盘的工具，必须标成破坏性；防止以后改回去"""
 
     MUST_BE_DESTRUCTIVE = (
-        "remove_skill", "mcp_remove", "purge_broken_links",
+        "remove_skill", "purge_broken_links",
         "set_agent_skills", "unlink_skill", "agents_reset",
     )
 
@@ -97,7 +97,7 @@ class TestKnownDangerousTools(unittest.TestCase):
 
     def test_readonly_ones(self):
         by_name = {t["name"]: t for t in mcp_server.TOOLS}
-        for name in ("list_skills", "list_agents", "diagnose", "mcp_list"):
+        for name in ("list_skills", "list_agents", "diagnose", "mount_strategies", "context_budget"):
             with self.subTest(tool=name):
                 self.assertTrue(by_name[name]["annotations"]["readOnlyHint"],
                                 f"{name} 应该标为只读")

@@ -10,7 +10,7 @@
 <style>
 /* ============================================================
    Skills Manager · "Hub & Spoke" design language
-   主视觉：中心库向 24 个 agent 辐射的星图
+   主视觉：中心库向 27 个 agent 辐射的星图
    色彩：近黑画布 + 单色表面阶梯 + 语义色只在数据上出现
    ============================================================ */
 :root{
@@ -757,26 +757,6 @@ input[type=checkbox]:checked{animation:checkPop .24s var(--ease)}
 
 
 
-/* ---------- MCP 部署情况 ---------- */
-.dep-list{display:flex;flex-direction:column;gap:1px;background:var(--line);
-  border:1px solid var(--line);border-radius:11px;overflow:hidden}
-.dep-row{display:flex;align-items:center;gap:14px;padding:9px 14px;background:var(--s2);
-  transition:background var(--dur)}
-.dep-row:hover{background:var(--s3)}
-.dep-name{display:flex;align-items:center;gap:8px;flex-shrink:0;width:230px}
-.dep-name code{font-size:11.5px;color:var(--ink);font-family:ui-monospace,Consolas,monospace;
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dep-cnt{font-size:10.5px;color:var(--ink3);font-variant-numeric:tabular-nums;
-  background:var(--s1);border:1px solid var(--line);border-radius:5px;padding:0 6px;flex-shrink:0}
-.dep-cnt .sl{color:var(--ink4);margin:0 1px}
-.dep-agents{display:flex;flex-wrap:wrap;gap:4px;align-items:center;flex:1;min-width:0}
-.dep-a{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;
-  padding:2px 7px 2px 3px;border-radius:5px;background:var(--s1);
-  border:1px solid var(--line);color:var(--ink2)}
-.dep-a b{font-weight:400}
-.dep-a img{border-radius:3px;width:16px;height:16px;object-fit:cover}
-.dep-more{font-size:10.5px;color:var(--ink4);padding:2px 7px;cursor:help}
-
 /* ---------- skill 卡片网格 ---------- */
 .skgrid2{
   display:grid;grid-template-columns:repeat(auto-fill,minmax(292px,1fr));gap:9px;
@@ -903,13 +883,6 @@ input[type=checkbox]:checked{animation:checkPop .24s var(--ease)}
           <rect x="9" y="9" width="5" height="4.5" rx="1.2"/></svg>
         <span class="lb">Skills</span><span class="cnt" id="c-skills"></span>
       </div>
-      <div class="nav-i" data-p="mcp">
-        <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"
-             stroke-linecap="round" stroke-linejoin="round">
-          <path d="M6 2.5v3M10 2.5v3M4 5.5h8v3.2a4 4 0 01-8 0z"/>
-          <path d="M8 12.7v1.8"/></svg>
-        <span class="lb">MCP</span><span class="cnt" id="c-mcp"></span>
-      </div>
       <div class="nav-i" data-p="git">
         <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"
              stroke-linecap="round" stroke-linejoin="round">
@@ -947,6 +920,7 @@ input[type=checkbox]:checked{animation:checkPop .24s var(--ease)}
         <div class="sub" id="sub">正在扫描…</div>
       </div>
       <div class="acts">
+        <button class="ghost" onclick="openSetupGuide()">接入 MCP</button>
         <button class="primary" id="rescan" onclick="load(true)">重新扫描</button>
       </div>
     </div>
@@ -979,10 +953,6 @@ input[type=checkbox]:checked{animation:checkPop .24s var(--ease)}
       <button class="ghost" onclick="openScan()">扫描新 Skill</button>
     </div>
     <div id="skills-body"></div>
-  </div>
-
-  <div class="panel" id="p-mcp">
-    <div id="mcp-body"></div>
   </div>
 
     </div>
@@ -1088,7 +1058,6 @@ function render(){
     {k:'挂载点', v:st.mounts, d:`${st.agents_enabled}/${st.agents} 个 agent 在管`, c:''},
     {k:'死链', v:st.broken, d: st.broken ? '指向已不存在的目录' : '没有失效链接', c: st.broken ? 'e' : ''},
     {k:'实体副本', v:st.copies, d: st.copies ? `白占 ${st.copy_bytes_text}` : '没有冗余副本', c: st.copies ? 'w' : ''},
-    {k:'MCP Server', v:st.mcp_servers, d:`${st.mcp_configs_enabled ?? st.mcp_configs} 份配置`, c:''},
   ];
   $('#metrics').innerHTML = stats.map(s => `
     <div class="metric ${s.c}"><div class="k">${s.k}</div><div class="v">${s.v}</div><div class="d">${esc(s.d)}</div></div>`).join('');
@@ -1111,15 +1080,13 @@ function render(){
   $('#c-diag').textContent = probs;
   $('#c-diag').classList.toggle('al', probs > 0);
   $('#c-skills').textContent = S.mounts.length;
-  $('#c-mcp').textContent = st.mcp_servers;
 
-  renderDiagHero(); renderStar(); renderDiag(); renderSkills(); renderMcp(); renderGit();
+  renderDiagHero(); renderStar(); renderDiag(); renderSkills(); renderGit();
 }
 
 /* ---------------- 诊断 ---------------- */
 const KIND_LABEL = {
-  'skill-broken':'源丢失', 'skill-copy-agent':'实体副本', 'skill-local':'本地独有',
-  'mcp-drift':'配置漂移', 'mcp-dup':'重复配置', 'mcp-runner':'启动方式'
+  'skill-broken':'源丢失', 'skill-copy-agent':'实体副本', 'skill-local':'本地独有'
 };
 /* ============================================================
    3D 星图：Canvas 透视投影 + 多层星空 + 三条立体轨道
@@ -1487,7 +1454,7 @@ function renderStar(){
     tip.innerHTML = `
       <div class="tt">${esc(a.label)}
         ${a.enabled ? '' : '<span class="chip" style="font-size:9px;padding:0 5px">停用</span>'}</div>
-      <div class="tr">挂载 <b>${a.skill_count}</b> / ${cen} · MCP <b>${a.mcp_count}</b></div>
+      <div class="tr">挂载 <b>${a.skill_count}</b> / ${cen}</div>
       ${st}`;
     tip.classList.add('on');
     updateTip();
@@ -2884,158 +2851,11 @@ function shortAgent(a){
   if (AGENT_ABBR[a]) return AGENT_ABBR[a];
   return a.length > 7 ? a.slice(0, 6) + '…' : a;
 }
-function renderMcp(){
-  const servers = Object.keys(S.mcp).sort();
-  if (!servers.length){ $('#mcp-body').innerHTML = `<div class="empty">没有发现 MCP 配置</div>`; return; }
-
-  const enabledMap = {};
-  (S.agents || []).forEach(a => enabledMap[a.id] = a.enabled);
-
-  const used = new Set();
-  servers.forEach(s => Object.keys(S.mcp[s]).forEach(a => used.add(a)));
-  const agents = [...used].sort();
-
-  // 各 server 的部署情况（谁装了、谁没装）
-  const deployRows = servers.map(sv => {
-    const per = S.mcp[sv] || {};
-    const installed = Object.keys(per);
-    const live = installed.filter(id => enabledMap[id] !== false);
-    const missing = (S.agents || []).filter(a => a.enabled && !installed.includes(a.id));
-    return {sv, installed, live, missing};
-  }).sort((a, b) => b.installed.length - a.installed.length);
-
-  const deploy = `<div class="sect">
-    <div class="sect-h"><h2>部署情况</h2>
-      <span class="hint">每个 server 装在哪些 agent 上；未装的会列出来</span></div>
-    <div class="dep-list">
-    ${deployRows.map(d => `
-      <div class="dep-row">
-        <div class="dep-name">
-          <code>${esc(d.sv)}</code>
-          <span class="dep-cnt">${d.installed.length}<span class="sl">/</span>${(S.agents || []).filter(a => a.enabled).length}</span>
-        </div>
-        <div class="dep-agents">
-          ${d.installed.map(id => `<span class="dep-a on" title="${esc(id)}${enabledMap[id] === false ? '（停用）' : ''}">
-            ${agentIcon(id, 16, (S.agents.find(a => a.id === id) || {}).icon)}
-            <b>${esc(id)}</b></span>`).join('')}
-          ${d.missing.length ? `<span class="dep-more" title="${esc(d.missing.map(a => a.id).join(', '))}">
-            +${d.missing.length} 未装</span>` : ''}
-        </div>
-      </div>`).join('')}
-    </div>
-  </div>`;
-
-  // 本地备份快照（每次写配置前自动生成）
-  const bks = (S.backups || []).filter(b => b.count);
-  const snap = bks.length ? `<div class="sect">
-    <div class="sect-h"><h2>本地快照</h2>
-      <span class="hint">每次改写配置前自动备份，可回滚</span>
-      <span class="sp"></span>
-      <button class="sm ghost" onclick="openBackups()">全部 ${bks.length} 个 ›</button></div>
-    <div class="dep-list">
-    ${bks.slice(0, 3).map(b => `
-      <div class="dep-row">
-        <div class="dep-name">
-          <code>${esc(b.id)}</code>
-          <span class="dep-cnt">${b.count}</span>
-        </div>
-        <div class="dep-agents">
-          ${b.files.slice(0, 5).map(f => `<span class="dep-a on" title="${esc(f.origin || '（旧快照，未记录路径）')}">
-            <b>${esc(f.name)}</b></span>`).join('')}
-          ${b.files.length > 5 ? `<span class="dep-more">+${b.files.length - 5}</span>` : ''}
-          ${b.legacy ? '<span class="chip wn" style="margin-left:4px">未记录路径</span>' : ''}
-        </div>
-        <button class="sm ghost" onclick="openBackups('${esc(b.id)}')">恢复</button>
-      </div>`).join('')}
-    </div>
-  </div>` : '';
-
-  const summary = deploy + snap + `<div class="sect">
-    <div class="sect-h"><h2>配置矩阵</h2>
-      <span class="sp"></span>
-      <button class="sm ghost" onclick="runVerifyMcp(this)">检查路径</button>
-      <button class="sm ghost" onclick="openSetupGuide()">配置指令</button>
-      <button class="sm ghost" onclick="openDocs()">配置文档</button>
-      <span class="hint">行 = MCP server，列 = agent。绿色方框表示已配置，点击查看详情 ·
-      格式差异见 <a href="/docs/MCP-SETUP.md" target="_blank" style="color:var(--info)">docs/MCP-SETUP.md</a></span></div>
-    <div style="overflow:auto;border:1px solid var(--line);border-radius:10px">
-    <table class="tbl matrix" style="border:none;border-radius:0">
-      <thead><tr><th style="text-align:left;min-width:150px">Server</th>
-        ${agents.map(a => `<th class="colh" title="${esc(a)}">${esc(shortAgent(a))}</th>`).join('')}
-        <th style="width:64px;text-align:center">部署</th></tr></thead>
-      <tbody>
-      ${servers.map(s => {
-        const per = S.mcp[s];
-        const n = Object.keys(per).length;
-        // 只比较启用中的 agent —— 停用的不参与运行，配置不同也不该报警
-        const liveIds = Object.keys(per).filter(id => enabledMap[id] !== false);
-        const fps = new Set(liveIds.map(id => per[id][0].fp));
-        const drift = liveIds.length > 1 && fps.size > 1;
-        return `<tr>
-          <td class="rowh">${esc(s)}</td>
-          ${agents.map(a => per[a]
-            ? `<td class="mcell"><span class="mk y" onclick='showMcp("${esc(s)}","${esc(a)}")'>✓</span></td>`
-            : `<td class="mcell"><span class="mk n">·</span></td>`).join('')}
-          <td style="text-align:center">${drift
-              ? `<span class="chip bad" style="cursor:pointer" onclick='openMcpDup(${JSON.stringify(s).replace(/'/g,"&#39;")})'>不一致</span>`
-              : `<span style="font-size:10.5px;color:var(--ink3);cursor:pointer;
-                  font-variant-numeric:tabular-nums"
-                  title="点击查看各 agent 的配置"
-                  onclick='openMcpDup(${JSON.stringify(s).replace(/'/g,"&#39;")})'>${n}</span>`}</td>
-        </tr>`;
-      }).join('')}
-      </tbody></table></div>
-  </div>`;
-
-  const cfgCards = servers.map(s => {
-    const per = S.mcp[s];
-    return `<div class="grp" onclick="this.classList.toggle('open')">
-      <div class="grp-h"><span class="ar">▶</span>
-        <code style="color:var(--ink);font-size:12px">${esc(s)}</code>
-        <span class="chip">${Object.keys(per).length} 处</span>
-        ${Object.keys(per).length > 1 ? '<span class="chip">多 agent</span>' : ''}
-      </div>
-      <div class="grp-b">${Object.entries(per).map(([a, e]) => {
-        const c = e[0].cfg;
-        const line = c.url ? c.url : [c.command, ...(c.args || [])].join(' ');
-        return `<div style="display:flex;gap:9px;align-items:center;padding:5px 0;border-bottom:1px solid #1a1f28">
-          <span class="chip" style="min-width:100px">${esc(a)}</span>
-          <code style="font-size:11px;color:var(--ink2);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(line)}</code>
-          <span class="chip">${esc(e[0].file)}</span>
-          <button class="sm danger" onclick='event.stopPropagation();askRemove(${JSON.stringify(a)},"${esc(s)}")'>移除</button>
-        </div>`;
-      }).join('')}
-      <div style="padding-top:9px;display:flex;gap:7px">
-        <button class="sm ghost" onclick='event.stopPropagation();askMcpSync(${JSON.stringify(s).replace(/'/g,"&#39;")})'>同步到其它 agent</button>
-      </div>
-      </div>
-    </div>`;
-  }).join('');
-
-  $('#mcp-body').innerHTML = summary + `<div class="sect">
-    <div class="sect-h"><h2>逐项配置</h2><span class="hint">展开看每个 agent 实际怎么启动这个 server</span></div>
-    ${cfgCards}</div>`;
-}
-
-function showMcp(server, agent){
-  const e = S.mcp[server][agent][0];
-  openModal(`${server} @ ${agent}`, `
-    <div style="margin-bottom:6px;font-size:11.5px;color:var(--ink3)">配置文件</div>
-    <pre>${esc(e.file)}</pre>
-    <div style="margin:14px 0 6px;font-size:11.5px;color:var(--ink3)">解析后的配置</div>
-    <pre>${esc(JSON.stringify(e.cfg, null, 2))}</pre>
-    <div class="warnbox" style="margin-top:14px">
-      改配置会直接写入 agent 的配置文件，操作前会自动备份到 <code>backup/</code>。
-    </div>`,
-    [{label:'从该 agent 移除', cls:'danger', fn:()=>{closeModal();askRemove(agent, server);}},
-     {label:'关闭', cls:'ghost', fn:closeModal}]);
-}
-
 /* ---------------- 修复 ---------------- */
 function askFix(fix, title){
   const names = {skill_link:'转为链接', skill_link_agent:'批量转为链接',
                  skill_adopt:'收编进中心库', skill_adopt_agent:'批量收编',
-                 skill_unlink:'清除死链', mcp_remove:'删除配置',
+                 skill_unlink:'清除死链',
                  skill_purge_broken:'批量清除悬空链接'};
   const purge = fix.action === 'skill_purge_broken';
   const bulk = fix.action === 'skill_link_agent' || fix.action === 'skill_adopt_agent';
@@ -3068,156 +2888,6 @@ function askFix(fix, title){
       fn:(event)=>executeFix(fix, names[fix.action] || fix.action, event.currentTarget)}]);
 }
 
-let mcpSyncServer = null;
-
-
-/* MCP 重复配置明细：说清能不能合并，能清的给按钮 */
-function openMcpDup(server){
-  const per = S.mcp[server] || {};
-  const ids = Object.keys(per);
-  const enabled = {};
-  (S.agents || []).forEach(a => enabled[a.id] = a.enabled);
-
-  // 按配置指纹分组
-  const groups = {};
-  ids.forEach(id => {
-    const fp = per[id][0].fp;
-    (groups[fp] = groups[fp] || []).push(id);
-  });
-  const gkeys = Object.keys(groups);
-  const consistent = gkeys.length === 1;
-  const live = ids.filter(i => enabled[i]);
-  const dead = ids.filter(i => !enabled[i]);
-
-  const cfgLine = id => {
-    const c = per[id][0].cfg;
-    return c.url ? c.url : [c.command, ...(c.args || [])].join(' ');
-  };
-
-  const body = `
-    <div style="font-size:12px;color:var(--ink2);line-height:1.8;margin-bottom:14px">
-      <code style="color:var(--ink)">${esc(server)}</code> 部署在 <b>${ids.length}</b> 个 agent 上。
-      ${consistent
-        ? `<span style="color:var(--ok)">启动配置一致</span>`
-        : `<span style="color:var(--err)">启动配置分成 ${gkeys.length} 种（已忽略 env / type / 可执行文件名差异）</span>`}
-    </div>
-
-    ${gkeys.map((fp, i) => `
-      <div style="margin-bottom:10px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:11px 13px">
-        <div style="font-size:10.5px;color:var(--ink3);margin-bottom:6px">
-          ${gkeys.length > 1 ? `配置 ${i + 1} · ${groups[fp].length} 个 agent` : `${groups[fp].length} 个 agent`}
-        </div>
-        <div class="names">
-          ${groups[fp].map(id => `<span class="chip ${enabled[id] ? 'ok' : ''}"
-            style="${enabled[id] ? '' : 'opacity:.5'}"
-            title="${enabled[id] ? '已启用' : '已停用'}">${esc(id)}${enabled[id] ? '' : ' · 停用'}</span>`).join('')}
-        </div>
-        <pre style="margin-top:8px;font-size:10.5px">${esc(cfgLine(groups[fp][0]))}</pre>
-      </div>`).join('')}
-
-    ${consistent ? `
-      <div class="warnbox" style="margin-top:12px">
-        <b>这些配置不需要合并。</b>每个 agent 是独立进程，只读自己目录下的配置，
-        没有全局注册表机制 —— 删掉任何一份，那个 agent 就用不了这个 server。<br>
-        属于正常的部署结构。
-        ${dead.length ? `<br><br>但其中有 <b>${dead.length}</b> 个 agent 已停用（${dead.map(esc).join('、')}），
-        它们不会运行，这部分配置是真冗余，可以清掉。` : ''}
-      </div>` : `
-      <div class="warnbox" style="margin-top:12px">
-        有 ${gkeys.length} 种不同的启动配置（已忽略 env / type / 可执行文件名等环境差异，
-        但启动的命令或脚本路径不同），实际跑的可能是不同实现。建议统一成多数派配置。
-      </div>`}
-  `;
-
-  const buttons = [{label: '关闭', cls: 'ghost', fn: closeModal}];
-  if (!consistent) {
-    buttons.push({label: '统一为多数派', cls: 'primary', fn: () => {
-      // 找出最大的组
-      const big = gkeys.sort((a, b) => groups[b].length - groups[a].length)[0];
-      const targets = ids.filter(id => per[id][0].fp !== big);
-      closeModal();
-      runAction('mcp_sync', {server, targets});
-    }});
-  }
-  if (dead.length) {
-    buttons.push({label: `清理 ${dead.length} 个停用项`, cls: consistent ? 'primary' : 'ghost', fn: () => {
-      closeModal();
-      runAction('mcp_dedup', {server});
-    }});
-  }
-  openModal(`${server} · 部署分布`, body, buttons);
-}
-
-
-/* 给任意 agent 用的配置指令（可复制） */
-
-/* 极简 markdown 渲染（够看文档即可，不引第三方库） */
-function mdToHtml(md){
-  // 归一化换行：Windows 的 CRLF 会让行尾残留 \r，导致标题/粗体匹配失败
-  md = String(md).replace(/\r\n?/g, '\n');
-  const lines = md.split('\n');
-  const out = [];
-  let i = 0, inCode = false, codeBuf = [], tableBuf = [];
-
-  const inline = t => esc(t)
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" style="color:var(--info)">$1</a>');
-
-  const flushTable = () => {
-    if (!tableBuf.length) return;
-    const rows = tableBuf.filter(r => !/^\s*\|[\s:-]+\|/.test(r));
-    const cells = r => r.split('|').slice(1, -1).map(x => x.trim());
-    out.push('<div style="overflow:auto;margin:10px 0"><table class="tbl" style="font-size:11.5px">');
-    rows.forEach((r, idx) => {
-      const cs = cells(r);
-      out.push('<tr>' + cs.map(c =>
-        idx === 0 ? `<th>${inline(c)}</th>` : `<td>${inline(c)}</td>`).join('') + '</tr>');
-    });
-    out.push('</table></div>');
-    tableBuf = [];
-  };
-
-  while (i < lines.length){
-    const line = lines[i];
-    if (line.startsWith('```')){
-      if (!inCode){ inCode = true; codeBuf = []; }
-      else { inCode = false; out.push(`<pre>${esc(codeBuf.join('\n'))}</pre>`); }
-      i++; continue;
-    }
-    if (inCode){ codeBuf.push(line); i++; continue; }
-
-    if (/^\s*\|/.test(line)){ tableBuf.push(line); i++; continue; }
-    flushTable();
-
-    const h = line.match(/^(#{1,4})\s+(.*)$/);
-    if (h){
-      const lv = h[1].length;
-      const size = [19, 15, 13, 12][lv - 1] || 12;
-      out.push(`<div style="font-size:${size}px;font-weight:600;margin:${lv <= 2 ? 22 : 16}px 0 8px;
-        color:var(--ink);letter-spacing:-.1px">${inline(h[2])}</div>`);
-      i++; continue;
-    }
-    if (/^\s*[-*]\s+/.test(line)){
-      out.push(`<div style="display:flex;gap:7px;margin:3px 0;font-size:11.5px;color:var(--ink2)">
-        <span style="color:var(--ink4)">·</span><span>${inline(line.replace(/^\s*[-*]\s+/, ''))}</span></div>`);
-      i++; continue;
-    }
-    if (/^\s*\d+\.\s+/.test(line)){
-      const num = line.match(/^\s*(\d+)\./)[1];
-      out.push(`<div style="display:flex;gap:7px;margin:3px 0;font-size:11.5px;color:var(--ink2)">
-        <span style="color:var(--ink4);min-width:14px">${num}.</span>
-        <span>${inline(line.replace(/^\s*\d+\.\s+/, ''))}</span></div>`);
-      i++; continue;
-    }
-    if (line.trim() === '---'){ out.push('<div style="height:1px;background:var(--line);margin:18px 0"></div>'); i++; continue; }
-    if (!line.trim()){ i++; continue; }
-    out.push(`<div style="font-size:11.5px;color:var(--ink2);line-height:1.8;margin:5px 0">${inline(line)}</div>`);
-    i++;
-  }
-  flushTable();
-  return out.join('');
-}
 
 /* 本地备份快照：查看与恢复 */
 function openBackups(focusId){
@@ -3272,57 +2942,6 @@ async function doRestore(id, keys){
   }
 }
 
-async function openDocs(){
-  openModal('MCP 配置指南', `<div style="color:var(--ink3);font-size:12px">${LOGO_LOADING}加载中…</div>`,
-    [{label:'关闭', cls:'ghost', fn:closeModal}]);
-  try{
-    const r = await fetch('/docs/MCP-SETUP.md');
-    if (!r.ok) throw new Error('读取失败');
-    const txt = await r.text();
-    const el = document.querySelector('#modal .modal-b');
-    if (el) el.innerHTML = mdToHtml(txt);
-  }catch(e){
-    const el = document.querySelector('#modal .modal-b');
-    if (el) el.innerHTML = `<div class="warnbox">读不到文档：${esc(e.message)}<br>
-      文件位置：<code>docs/MCP-SETUP.md</code></div>`;
-  }
-}
-
-
-/* 检查所有 MCP 配置里的路径是否还有效 */
-async function runVerifyMcp(btn){
-  const old = btn.textContent;
-  btn.disabled = true;
-  btn.textContent = '检查中…';
-  try{
-    const r = await fetch('/api/action', {
-      method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({action:'verify_mcp', payload:{}})
-    });
-    const j = await r.json();
-    if (j.ok){
-      toast('ok', j.msg || '全部配置的路径都有效');
-    } else {
-      const lines = String(j.msg || '').split('\n');
-      const head = lines.shift() || '发现问题';
-      const detail = lines.filter(Boolean).slice(0, 40);
-      openModal('MCP 配置路径检查', `
-        <div class="warnbox" style="margin-bottom:12px">${esc(head)}</div>
-        <pre style="max-height:46vh;overflow:auto">${esc(detail.join('\n'))}</pre>
-        <div style="font-size:11px;color:var(--ink3);margin-top:10px">
-          这些路径可能因为换了 Python 环境、移动了仓库、或卸载了某个工具而失效。
-          点对应 agent 的配置可以手动修正，或用「配置指令」重新生成。
-        </div>`,
-        [{label:'关闭', cls:'ghost', fn:closeModal}]);
-    }
-  }catch(e){
-    toast('bad', '检查失败：' + e.message);
-  }finally{
-    btn.disabled = false;
-    btn.textContent = old;
-  }
-}
-
 function openSetupGuide(){
   const hubInfo = S.hub || {};
   const py = hubInfo.python || 'python';
@@ -3362,78 +2981,6 @@ function openSetupGuide(){
         () => toast('bad', '复制失败，请手动选中文本'));
     }},
   ]);
-}
-
-function askMcpSync(server){
-  mcpSyncServer = server;
-  const have = Object.keys(S.mcp[server] || {});
-  // JSON / JSONC / TOML 都能自动写；只剩 YAML 需要手改
-  const cand = (S.agents || []).filter(a =>
-    a.enabled && !have.includes(a.id) &&
-    (a.mcp_files || []).some(f => ['json', 'toml'].includes(f[1])));
-  const tomlOnly = (S.agents || []).filter(a =>
-    a.enabled && !have.includes(a.id) &&
-    (a.mcp_files || []).length && !(a.mcp_files || []).some(f => ['json', 'toml'].includes(f[1])));
-
-  if (!cand.length && !tomlOnly.length){
-    openModal('同步配置', `<div class="empty">所有 agent 都已经有这个配置了</div>`,
-      [{label:'关闭', cls:'ghost', fn:closeModal}]);
-    return;
-  }
-
-  openModal(`把 ${server} 同步到其它 agent`, `
-    <div style="font-size:12px;color:var(--ink2);line-height:1.8;margin-bottom:12px">
-      会把当前配置原样写入选中的 agent 的 <code>mcp.json</code>，写前自动备份。<br>
-      <span style="color:var(--ink3)">已经有这个 server 的 agent 不在列表里。</span>
-    </div>
-    ${cand.length ? `
-      <div style="max-height:38vh;overflow:auto;border:1px solid var(--line);border-radius:9px">
-        <table class="tbl" style="border:none;border-radius:0"><tbody>
-        ${cand.map(a => `<tr class="msrow" data-id="${esc(a.id)}" style="cursor:pointer">
-          <td style="width:34px"><input type="checkbox" class="ms-cb" data-id="${esc(a.id)}"
-            style="width:14px;height:14px;accent-color:var(--ac2)"></td>
-          <td><div style="display:flex;align-items:center;gap:9px">
-            ${agentIcon(a.id, 24, a.icon)}
-            <span style="font-size:12.5px">${esc(a.label)}</span>
-          </div></td>
-        </tr>`).join('')}
-        </tbody></table>
-      </div>` : ''}
-    ${tomlOnly.length ? `
-      <div class="warnbox" style="margin-top:12px">
-        以下 agent 的配置格式暂不支持自动写入（YAML 缩进层级差异太大），需要按
-        <a href="/docs/MCP-SETUP.md" target="_blank" style="color:var(--info)">格式文档</a> 手动改：
-        ${tomlOnly.map(a => `<b>${esc(a.label)}</b>`).join('、')}
-      </div>` : ''}`,
-    [{label:'取消', cls:'ghost', fn:closeModal},
-     {label:'同步', cls:'primary', fn:doMcpSync}]);
-}
-
-async function doMcpSync(){
-  const ids = [...document.querySelectorAll('.ms-cb:checked')].map(cb => cb.dataset.id);
-  if (!ids.length){ toast('bad', '没有勾选 agent'); return; }
-  const server = mcpSyncServer;
-  closeModal();
-  toast('ok', '同步中…');
-  try{
-    const r = await fetch('/api/action', {
-      method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({action:'mcp_sync', payload:{server, targets: ids}})
-    });
-    const j = await r.json();
-    toast(j.ok ? 'ok' : 'bad', j.msg);
-    await load();
-  }catch(e){ toast('bad', '同步失败：' + e.message); }
-}
-
-function askRemove(agent, server){
-  openModal('移除 MCP 配置', `
-    <div style="font-size:13px;margin-bottom:12px">
-      要从 <b>${esc(agent)}</b> 中移除 <code>${esc(server)}</code> 的配置吗？
-    </div>
-    <div class="warnbox">只删这一个 agent 的配置项，其它 agent 不受影响。原配置文件会先备份到 <code>backup/</code>。</div>`,
-    [{label:'取消', cls:'ghost', fn:closeModal},
-     {label:'移除', cls:'danger', fn:()=>{closeModal();runAction('mcp_remove',{agent,server});}}]);
 }
 
 function openPath(){
@@ -3683,7 +3230,7 @@ function agentIcon(id, size, ext){
 function openAgents(){
   const list = (S.agents || []).slice().sort((a, b) => {
     if (a.enabled !== b.enabled) return a.enabled ? -1 : 1;
-    return (b.skill_count + b.mcp_count) - (a.skill_count + a.mcp_count);
+    return b.skill_count - a.skill_count;
   });
   const on = list.filter(a => a.enabled).length;
 
@@ -3709,7 +3256,6 @@ function openAgents(){
       <td style="width:66px;text-align:center">${a.skill_count
         ? `<span class="chip ${a.skill_count >= 60 ? 'ok' : 'wn'}">${a.skill_count}</span>`
         : '<span style="color:var(--ink3)">-</span>'}</td>
-      <td style="width:56px;text-align:center">${a.mcp_count || '<span style="color:var(--ink3)">-</span>'}</td>
       <td style="width:56px;text-align:right">
         ${a.custom ? `<button class="sm ghost" style="color:var(--ink3);white-space:nowrap"
           onclick='event.stopPropagation();removeAgent(${JSON.stringify(a.id)})'>移除</button>` : ''}
@@ -3729,7 +3275,7 @@ function openAgents(){
     </div>
     <div id="scan-result"></div>
     <div style="font-size:12px;color:var(--ink2);line-height:1.8;margin-bottom:14px">
-      自动扫描 <code>~</code> 下的目录，凡是含有 <code>skills/</code>、MCP 配置或 <code>plugins/</code> 的，
+      自动扫描 <code>~</code> 下的目录，凡是含有 <code>skills/</code> 或 <code>plugins/</code> 目录的，
       就认定为一个 agent。<br>
       <span style="color:var(--ink3)">取消勾选后，该 agent 不再参与同步和诊断统计，但它的文件不会被动。</span>
     </div>
@@ -3738,7 +3284,6 @@ function openAgents(){
         <thead><tr>
           <th style="width:34px"></th><th>Agent</th>
           <th style="width:66px;text-align:center">Skill</th>
-          <th style="width:56px;text-align:center">MCP</th>
                     <th style="width:56px"></th>
         </tr></thead>
         <tbody>${list.map(row).join('')}</tbody>
@@ -3791,8 +3336,8 @@ async function runScanInstalled(btn){
             title="${esc(x.exe)}">${esc(x.label)}${x.managed ? '' : ' · 待纳管'}</span>`).join('')}
         </div>
         ${un.length ? `<div style="font-size:11px;color:var(--ink3);line-height:1.7">
-          未纳管的工具没有 MCP 配置，工具扫到了它的安装位置。
-          如果它把配置放在别处，用上方「+ 添加」填它的根目录。</div>` : ''}`;
+          工具扫到了它的安装位置；如果它的目录在别处，用上方「+ 添加」填它的根目录，
+          并在 Skills 页给它分配技能。</div>` : ''}`;
     }
   }catch(e){
     box.innerHTML = `<div style="font-size:11px;color:var(--err);padding:6px 0">${esc(e.message)}</div>`;
@@ -3849,10 +3394,8 @@ async function probeAgent(){
       <div style="background:var(--s2);border:1px solid var(--line);border-radius:9px;
         padding:12px 14px;font-size:12px;line-height:2">
         <div>skills 目录：${d.skills_dir ? `<code>${esc(d.skills_dir)}</code>`
-          : '<span style="color:var(--warn)">没找到（只能管理 MCP 配置）</span>'}</div>
+          : '<span style="color:var(--warn)">没找到 skills 目录（无法管理技能）</span>'}</div>
         <div>skill 数量：<b>${d.skill_count}</b></div>
-        <div>MCP 配置：${d.mcp_files.length
-          ? d.mcp_files.map(f => `<code>${esc(f[0])}</code>`).join(' ') : '无'}</div>
         <div>插件目录：${d.has_plugins ? '有' : '无'}</div>
       </div>`;
     if (!$('#ag-label').value.trim()){
@@ -3976,14 +3519,14 @@ function renderLogic(){
   const {cats, skills, projects, conflicts, cov, backups, budget} = LG;
   const budgetRows = ((budget && budget.agents) || []).map(r => {
     const lv = r.level === 'ok' ? 'ok' : r.level === 'warn' ? 'wn' : 'bad';
-    const mcp = r.mcp ? (r.mcp.tools || 0) + ' 工具/' + Math.round((r.mcp.schema_bytes || 0) / 1024) + 'KB' : '无';
+    const pl = r.plugins ? r.plugins.count : 0;
     return `<div class="lbak">
       <code>${esc(r.agent)}</code>
       <span class="chip">${esc(r.strategy)}</span>
       <span class="chip" title="原生可见技能数">${r.visible_count} 技能</span>
-      <span class="chip" title="估算常驻 Token 区间（技能+插件+MCP）">${r.total_lo}~${r.total_hi} tok</span>
+      <span class="chip" title="估算常驻 Token 区间（技能+插件）">${r.total_lo}~${r.total_hi} tok</span>
       <span class="chip ${lv}">${esc(r.level)}</span>
-      <span style="color:var(--ink3);font-size:11px">MCP ${esc(mcp)}</span>
+      <span style="color:var(--ink3);font-size:11px">插件 ${pl}</span>
     </div>`;
   }).join('');
   const total = cov.total || 0;
@@ -4040,7 +3583,7 @@ function renderLogic(){
 
     <div class="sect">
       <div class="sect-h"><h2>上下文常驻预算</h2>
-        <span class="hint">估算区间（非真实计费）：可见技能 name+path+description + 插件技能 + MCP 工具 schema；阈值 15k/18k/20k</span>
+        <span class="hint">估算区间（非真实计费）：可见技能 name+path+description + 插件技能；阈值 15k/18k/20k</span>
       </div>
       ${budgetRows || '<div class="chip">没有预算数据</div>'}
     </div>
@@ -4331,7 +3874,7 @@ function toast(kind, msg){
   tt = setTimeout(() => el.className = '', 3600);
 }
 
-const PTITLE = {diag:'诊断', skills:'Skills', mcp:'MCP', git:'备份', logic:'逻辑'};
+const PTITLE = {diag:'诊断', skills:'Skills', git:'备份', logic:'逻辑'};
 function switchPanel(id){
   if (location.hash !== '#' + id) history.replaceState(null, '', '#' + id);
   document.querySelectorAll('.nav-i').forEach(x => x.classList.toggle('on', x.dataset.p === id));

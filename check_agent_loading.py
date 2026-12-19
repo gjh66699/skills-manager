@@ -84,10 +84,9 @@ def inspect(aid: str) -> dict:
     row["skill_configs"] = a.get("skill_configs") or []
     row["shared_skill_dirs"] = a.get("shared_skill_dirs") or []
     row["plugins_dir"] = a.get("plugins_dir")
-    row["mcp_files"] = [f for f, _ in (a.get("mcp_files") or [])]
 
     cfg_lines = []
-    for fp in row["skill_configs"] + [f for f, _ in (a.get("mcp_files") or [])]:
+    for fp in row["skill_configs"]:
         cfg_lines += _config_skill_lines(Path(fp))
     for extra in (Path(a["root"]) / "settings.yaml", Path(a["root"]) / "config.toml",
                   Path(a["root"]) / "skills.json"):

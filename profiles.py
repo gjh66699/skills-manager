@@ -21,12 +21,17 @@ import mount_strategies as ms
 
 # ---------------------------------------------------------------- Core Global Profile
 # 只放「跨项目通用、高频、与具体工具链无关」的工程工作流技能。
-# 具体领域（threejs / gsap / 科研统计 / 3D / 音视频 / 图像模型）与 Orca 专用编排技能不进全局基线，
-# 由项目 Profile 或 MCP 按需加载提供。
+# 具体领域（threejs / gsap / 科研统计 / 3D / 音视频 / 图像模型）与 Orca 编排技能
+# 由项目 Profile 或 MCP 按需加载提供；Orca 编排三件套（orca-cli / orca-team-local /
+# orchestration）按 2026-12-20 要求恢复进全局基线。
 GLOBAL_CORE_PROPOSAL = [
     # 多 Agent 协作与上下文
     "agent-context-protocol",
     "context-engineering",
+    # Orca 编排（恢复进全局基线）
+    "orca-cli",
+    "orca-team-local",
+    "orchestration",
     # 规划与规格
     "planning-and-task-breakdown",
     "spec-driven-development",
@@ -62,12 +67,16 @@ GLOBAL_CORE_PROPOSAL = [
 # 已确认属于已卸载的第三方桌面版配套技能，建议归档/移除（不擅自删除）
 LEGACY_CANDIDATES = {
     "manage-skills": "来源 xingkongliang/skills-manager，是已卸载的第三方桌面版 Skills Manager 的配套技能；"
-                     "与 D:\\devtool-hub 的管理能力重叠。建议归档或移除，待确认。",
+                     "与 D:\\devtool-hub 的管理能力重叠。已于 2026-12-20 归档到 E:\\dev_cache\\_trash，"
+                     "不再出现在中心库与 catalog。",
 }
 
 CORE_RATIONALE = {
     "agent-context-protocol": "跨 Agent 上下文协议（简报/账本/回传）",
     "context-engineering": "上下文预算与信息组织",
+    "orca-cli": "Orca 命令行编排",
+    "orca-team-local": "Orca 本地团队协作",
+    "orchestration": "多 Agent 任务编排",
     "planning-and-task-breakdown": "任务拆解",
     "spec-driven-development": "先写规格再实现",
     "systematic-debugging": "系统化排障",

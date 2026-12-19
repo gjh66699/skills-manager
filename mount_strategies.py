@@ -299,7 +299,9 @@ def _filter_plan_antigravity(agent, desired: list[str], cen: list[str]) -> dict:
             pass
     aux_extra = sorted(set(aux_names) - set(want))
     old_excl = [str(x) for x in (data.get("exclude") or [])]
-    merged_excl = sorted(set(old_excl) | set(aux_extra))
+    # 曾经为辅助目录写的 exclude，若该技能已回到 desired（如恢复进基线），必须从 exclude 移除，
+    # 否则 exclude 会压过 include_only 把它重新隐藏。
+    merged_excl = sorted((set(old_excl) | set(aux_extra)) - set(want))
     if merged_excl:
         new["exclude"] = merged_excl
     else:

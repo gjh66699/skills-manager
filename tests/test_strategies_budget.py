@@ -7,10 +7,9 @@
 - Antigravity skills.json 读写、include_only、备份与回滚
 - deny 型方言（Codex TOML / Claude / Copilot / OpenCode）计划与解析
 - whole_dir_link 口径（dir-link）、切换为逐技能 junction、回滚
-- 上下文预算估算（技能 / 插件 / MCP / 阈值 / simulate）
+- 上下文预算估算（技能 / 插件 / 阈值 / simulate）
 - validate_skill：BOM、description > 200、冗余多语言字段、名称不一致汇总
 - profiles：Core Global Profile 排除 project-only、默认 dry-run、项目导出计划
-- mcp_audit：SSE/JSON 解析、TOML 受管块、缓存汇总
 """
 import json
 import shutil
@@ -28,7 +27,6 @@ import budget  # noqa: E402
 import catalog  # noqa: E402
 import check_agent_loading  # noqa: E402
 import hub  # noqa: E402
-import mcp_audit  # noqa: E402
 import mount_strategies as ms  # noqa: E402
 import profiles  # noqa: E402
 
@@ -247,6 +245,27 @@ class TestAntigravityManifest(_Base):
         self.assertTrue(ok, msg)
         self.assertEqual(json.loads(mf.read_text(encoding="utf-8")), original)
 
+    def test_exclude_drops_names_back_in_desired(self):
+        # 曾因辅助目录写进顶层 exclude 的技能，重新回到 desired 后必须从 exclude 移除
+        _mk_skill(self.central, "skill-a")
+        _mk_skill(self.central, "skill-b")
+        home, root, sd, cfgdir = self._antigravity()
+        if not sd.is_symlink() and hub.link_kind(sd)[0] == "copy":
+            shutil.rmtree(sd)
+            hub.make_junction(sd, self.central)
+        mf = cfgdir / "skills.json"
+        mf.write_text(json.dumps({
+            "entries": [{"path": str(sd), "include_only": ["skill-a"]}],
+            "exclude": ["skill-a", "skill-b"],
+        }, indent=2), encoding="utf-8")
+        a = {"id": "antigravity", "label": "Antigravity", "root": str(root),
+             "skills_dir": str(sd), "plugins_dir": None,
+             "aux_skill_dirs": [], "skill_configs": [str(mf)], "shared_skill_dirs": []}
+        plan = ms.plan_for_agent(a, ["skill-a"])
+        op = [o for o in plan["ops"] if o["op"] == "write_manifest"][0]
+        self.assertEqual(op["after"]["entries"][0]["include_only"], ["skill-a"])
+        self.assertEqual(op["after"]["exclude"], ["skill-b"])
+
 
 class TestDenyDialects(_Base):
     def test_codex_toml_managed_block(self):
@@ -374,13 +393,12 @@ class TestBudget(_Base):
 
     def test_audit_and_simulate(self):
         a = self._setup_skills()
-        with mock.patch.object(mcp_audit, "summary", return_value={"by_agent": {}}):
-            r = budget.audit(agent="fake-agent")
+        r = budget.audit(agent="fake-agent")
         row = r["agents"][0]
         self.assertEqual(row["visible_count"], 3)
         self.assertGreater(row["skills"]["hi"], row["skills"]["lo"])
         self.assertGreater(row["skills"]["lo"], 0)
-        self.assertEqual(row["mcp"]["tools"], 0)
+        self.assertNotIn("mcp", row)
         self.assertEqual(row["skills"]["long_desc_count"], 1)
         self.assertIn("skill-c", row["skills"]["redundant_fields"])
         self.assertEqual(row["level"], "ok")           # 3 个技能远低于 15k
@@ -388,8 +406,7 @@ class TestBudget(_Base):
         r2 = budget.audit(agent="fake-agent", thresholds={"warn": 10, "high": 20, "critical": 30})
         self.assertNotEqual(r2["agents"][0]["level"], "ok")
         # simulate：只保留 1 个技能 → 预算下降
-        with mock.patch.object(mcp_audit, "summary", return_value={"by_agent": {}}):
-            r3 = budget.audit(agent="fake-agent", simulate={"fake-agent": ["skill-a"]})
+        r3 = budget.audit(agent="fake-agent", simulate={"fake-agent": ["skill-a"]})
         row3 = r3["agents"][0]
         self.assertEqual(row3["visible_count"], 1)
         self.assertLess(row3["skills"]["hi"], row["skills"]["hi"])
@@ -495,44 +512,6 @@ class TestProfiles(_Base):
             self.assertTrue((self.central / "skill-a" / "SKILL.md").is_file())
         finally:
             catalog.CATALOG_FILE = orig_cat
-
-
-class TestMcpAudit(_Base):
-    def test_parse_sse_and_json(self):
-        raw = 'event: message\ndata: {"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"a"}]}}\n\n'
-        msgs = mcp_audit._parse_mcp_body(raw, "text/event-stream")
-        self.assertEqual(msgs[0]["result"]["tools"][0]["name"], "a")
-        msgs2 = mcp_audit._parse_mcp_body('{"jsonrpc":"2.0","id":2,"result":{"tools":[]}}', "application/json")
-        self.assertEqual(msgs2[0]["id"], 2)
-
-    def test_summary_with_fake_cache(self):
-        cache = self.tmp / "cache.json"
-        cache.write_text(json.dumps({
-            "generated": "2026-12-19 00:00:00",
-            "servers": {
-                "big": {"ok": True, "tools": 70, "schema_bytes": 85 * 1024},
-                "small": {"ok": True, "tools": 3, "schema_bytes": 1024},
-                "dead": {"ok": False, "error": "timeout"},
-                "off": {"ok": False, "disabled": True, "error": "disabled"},
-            }}), encoding="utf-8")
-        scan = {"mcp": {
-            "big": {"a1": [{"cfg": {"command": "x"}}], "a2": [{"cfg": {"command": "x"}}]},
-            "small": {"a1": [{"cfg": {"command": "y"}}]},
-            "dead": {"a1": [{"cfg": {"command": "z"}}]},
-            "off": {"a2": [{"cfg": {"command": "w", "disabled": True}}]},
-            "new": {"a1": [{"cfg": {"command": "n"}}]},
-        }}
-        with mock.patch.object(mcp_audit, "CACHE_FILE", cache):
-            s = mcp_audit.summary(scan)
-        by = {r["server"]: r for r in s["servers"]}
-        self.assertEqual(by["big"]["level"], "heavy")
-        self.assertEqual(by["small"]["level"], "ok")
-        self.assertEqual(by["dead"]["level"], "unreachable")
-        self.assertEqual(by["off"]["level"], "disabled")
-        self.assertEqual(by["new"]["level"], "unknown")
-        a1 = s["by_agent"]["a1"]
-        self.assertEqual(a1["tools"], 73)
-        self.assertEqual(a1["unreachable"], ["dead"])
 
 
 def os_lexists(p) -> bool:

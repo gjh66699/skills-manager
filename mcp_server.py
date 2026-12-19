@@ -3,7 +3,7 @@
 """
 Skills Manager MCP Server（零依赖，直接实现 MCP stdio 协议）
 
-把 Skills Manager 的能力暴露成 MCP 工具，让 agent 直接管理本机的 skill / MCP / 插件。
+把 Skills Manager 的能力暴露成 MCP 工具，让 agent 直接管理本机的 skill 与插件。
 不需要 Skills Manager 的 HTTP 服务在跑 —— 直接复用 hub.py 的函数。
 
 配置示例（加到 agent 的 mcp 配置里）：
@@ -58,7 +58,7 @@ TOOLS = [
 
     T("list_agents",
       "列出本机检测到的所有 agent（WorkBuddy / Codex / Cursor 等），含各自 skill 挂载数、"
-      "MCP 配置数、是否启用。用户问『我装了哪些 agent』『哪个 agent 缺 skill』时用。",
+      "是否启用。用户问『我装了哪些 agent』『哪个 agent 缺 skill』时用。",
       {"only_enabled": {"type": "boolean", "description": "只看已启用的，默认 false"}}),
 
     T("list_skills",
@@ -268,8 +268,8 @@ TOOLS = [
       ["agent"]),
 
     T("diagnose",
-      "跑一次完整体检，返回问题清单：死链、实体副本、agent 自己装的未收编 skill、MCP 配置漂移等。"
-      "每条带级别和可执行的修复动作。",
+      "跑一次完整体检，返回问题清单：死链、实体副本、agent 自己装的未收编 skill、"
+      "整目录链接与 project-only 全局挂载等。每条带级别和可执行的修复动作。",
       {"level": {"type": "string", "enum": ["all", "error", "warn"],
                  "description": "只看某个级别，默认 all"}}),
 
@@ -360,27 +360,9 @@ TOOLS = [
                  "description": "要挂载的 skill 名字全量列表"}},
       ["agent", "names"]),
 
-    # ---------- MCP 配置 ----------
-    T("mcp_list",
-      "列出所有 MCP server 及它们分布在哪些 agent、配置是否一致。"
-      "用户问『MCP 配置有没有重复』『哪个 agent 缺某个 MCP』时用。"),
-
-    T("mcp_sync",
-      "把某个 MCP server 的配置同步到其它 agent（只处理 JSON 配置，TOML 的会跳过并说明）。",
-      {"server": {"type": "string", "description": "MCP server 名字"},
-       "targets": {"type": "array", "items": {"type": "string"},
-                   "description": "目标 agent id 列表"}},
-      ["server", "targets"]),
-
-    T("mcp_remove",
-      "【破坏性】从某个 agent 的配置里删除一个 MCP server（写前自动备份）。",
-      {"agent": {"type": "string", "description": "agent id"},
-       "server": {"type": "string", "description": "MCP server 名字"}},
-      ["agent", "server"]),
-
     # ---------- Agent 管理 ----------
     T("agent_probe",
-      "探测一个目录是否像 agent 目录，返回 skills 路径、skill 数量、MCP 配置、插件目录。"
+      "探测一个目录是否像 agent 目录，返回 skills 路径、skill 数量、插件目录。"
       "添加自定义 agent 前先调这个确认。",
       {"root": {"type": "string", "description": "要探测的目录路径"}},
       ["root"]),
@@ -400,7 +382,7 @@ TOOLS = [
       "【破坏性】把 agent 启用状态重置为全部启用。"),
 
     T("agent_cleanup",
-      "【破坏性】停用某个 agent 并清理它的 MCP 配置。谨慎使用。",
+      "【破坏性】停用某个 agent 并断开它的 skill 挂载链接（只删链接，不碰中心库与 agent 配置）。谨慎使用。",
       {"agent": {"type": "string", "description": "agent id"}},
       ["agent"]),
 
@@ -427,8 +409,8 @@ TOOLS = [
       "是否支持原生 config_filter（skills.json 等）与项目级配置，以及辅助技能目录与配置文件来源。"),
 
     T("context_budget",
-      "审计各 Agent 原生上下文常驻注入预算（只读，估算区间）：可见技能清单（name+path+description）、"
-      "插件技能、MCP 工具 schema 体积，按 15k/18k/20k 阈值分级。可按 agent 只看一个。",
+      "审计各 Agent 原生上下文常驻注入预算（只读，估算区间）：可见技能清单（name+path+description）"
+      "与插件技能，按 15k/18k/20k 阈值分级。可按 agent 只看一个。",
       {"agent": {"type": "string", "description": "只看某个 agent，可选"}}),
 
     T("apply_profile",
@@ -467,7 +449,6 @@ _TOOL_ANN = {
     "agent_skills":        (True,  False, True,  False),
     "diagnose":            (True,  False, True,  False),
     "scan_path":           (True,  False, True,  False),
-    "mcp_list":            (True,  False, True,  False),
     "agent_probe":         (True,  False, True,  False),
     "git_status":          (True,  False, True,  False),
 
@@ -507,7 +488,6 @@ _TOOL_ANN = {
     "mount_skill":         (False, False, True,  False),
     "link_skill":          (False, False, True,  False),
     "distribute_skills":   (False, False, True,  False),
-    "mcp_sync":            (False, False, True,  False),
     "agent_add":           (False, False, True,  False),
 
     # ---- 破坏性：删链接、删配置、改结构，执行前要确认 ----
@@ -519,7 +499,6 @@ _TOOL_ANN = {
     "remove_skill":        (False, True,  True,  False),
     "set_agent_skills":    (False, True,  True,  False),
     "set_agents":          (False, True,  True,  False),
-    "mcp_remove":          (False, True,  True,  False),
     "agent_remove":        (False, True,  True,  False),
     "agents_reset":        (False, True,  True,  False),
     "agent_cleanup":       (False, True,  True,  False),
@@ -554,7 +533,7 @@ for _t in TOOLS:
 MCP_WRITE_TOOLS = frozenset({
     "import_skill", "distribute_skills", "link_agent_skills", "adopt_agent_skills",
     "purge_broken_links", "set_agents", "link_skill", "unlink_skill", "mount_skill",
-    "adopt_skill", "remove_skill", "set_agent_skills", "mcp_sync", "mcp_remove",
+    "adopt_skill", "remove_skill", "set_agent_skills",
     "agent_add", "agent_remove", "agents_reset", "agent_cleanup",
     "set_skill_metadata", "set_project_profile", "remove_project_profile",
     "import_project_profile", "rollback_catalog", "backfill_metadata",
@@ -573,8 +552,7 @@ def do_overview(_):
         "agent": {"检测到": st["agents"], "已启用": st.get("agents_enabled")},
         "挂载点": st["mounts"],
         "问题": {"错误": st["issues_error"], "警告": st["issues_warn"], "提示": st["issues_info"]},
-        "其他": {"实体副本": st["copies"], "死链": st["broken"],
-                 "MCP server": st["mcp_servers"], "插件": st["plugins"]},
+        "其他": {"实体副本": st["copies"], "死链": st["broken"], "插件": st["plugins"]},
         "说明": [n["title"] for n in s.get("notes", [])],
     }
 
@@ -586,7 +564,7 @@ def do_agents(a):
         if a.get("only_enabled") and not ag["enabled"]:
             continue
         rows.append({"id": ag["id"], "名称": ag["label"], "启用": ag["enabled"],
-                     "skill 数": ag["skill_count"], "MCP": ag["mcp_count"],
+                     "skill 数": ag["skill_count"],
                      "插件": ag["plugin_count"], "路径": ag["root"]})
     rows.sort(key=lambda r: (-int(r["启用"]), -r["skill 数"]))
     return {"总数": len(rows), "agent": rows}
@@ -742,41 +720,6 @@ def do_set_agent_skills(a):
     return {"ok": ok, "msg": msg}
 
 
-def do_mcp_list(_):
-    s = hub.scan()
-    try:
-        import mcp_audit
-        ma = mcp_audit.summary(s)
-        audit_by_srv = {r["server"]: r for r in ma.get("servers") or []}
-    except Exception:
-        audit_by_srv, ma = {}, {}
-    out = []
-    for srv, per in sorted(s["mcp"].items(), key=lambda x: -len(x[1])):
-        cfgs = {ag: e[0]["cfg"] for ag, e in per.items()}
-        uniq = {json.dumps(c, sort_keys=True, ensure_ascii=False) for c in cfgs.values()}
-        row = {"server": srv, "agent 数": len(per), "分布": sorted(per.keys()),
-               "配置一致": len(uniq) == 1, "配置版本数": len(uniq)}
-        ar = audit_by_srv.get(srv)
-        if ar:
-            sb = ar.get("schema_bytes")
-            row.update({
-                "工具数": ar.get("tools"),
-                "schema_KB": round(sb / 1024, 1) if sb else None,
-                "体积级别": ar.get("level"),
-                "探测": "ok" if ar.get("ok") else (ar.get("error") or "未探测"),
-                "估算tokens": ([ar.get("token_est_low"), ar.get("token_est_high")]
-                             if ar.get("ok") else None),
-            })
-        out.append(row)
-    return {"server 总数": len(out), "server": out,
-            "schema_audit": {
-                "cache_present": bool(ma.get("cache_present")),
-                "generated": ma.get("generated"),
-                "note": "工具数与 schema 体积来自 `python mcp_audit.py --probe` 的缓存；"
-                        "本工具只读缓存，不启动子进程、不改任何 MCP 配置。",
-            }}
-
-
 def do_mount_strategies(_):
     import mount_strategies as ms
     rows = ms.strategy_matrix()
@@ -806,16 +749,6 @@ def do_export_project_config(a):
     import profiles
     return profiles.export_project_config(a["project"], dry_run=a.get("dry_run", True),
                                           confirm=a.get("confirm") is True)
-
-
-def do_mcp_sync(a):
-    ok, msg = hub.act_mcp_sync({"server": a["server"], "targets": a["targets"]})
-    return {"ok": ok, "msg": msg}
-
-
-def do_mcp_remove(a):
-    ok, msg = hub.act_mcp_remove({"agent": a["agent"], "server": a["server"]})
-    return {"ok": ok, "msg": msg}
 
 
 def do_agent_probe(a):
@@ -1109,8 +1042,6 @@ HANDLERS = {
     "link_skill": do_link_skill, "unlink_skill": do_unlink_skill,
     "mount_skill": do_mount_skill, "adopt_skill": do_adopt_skill,
     "remove_skill": do_remove_skill, "set_agent_skills": do_set_agent_skills,
-    # MCP 配置
-    "mcp_list": do_mcp_list, "mcp_sync": do_mcp_sync, "mcp_remove": do_mcp_remove,
     # Agent 管理
     "agent_probe": do_agent_probe, "agent_add": do_agent_add,
     "agent_remove": do_agent_remove, "agents_reset": do_agents_reset,
