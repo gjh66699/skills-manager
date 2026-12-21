@@ -64,7 +64,7 @@
       ]
     }
   },
-  "revision": 73,
+  "revision": 74,
   "skills": {
     "agent-browser": {
       "categories": [
@@ -249,6 +249,15 @@
       ],
       "categories_auto": false,
       "content_hash": "14a85957f70d17cf3795c4457aab2777ae6831728f8418e326cfac9c36dd19c3"
+    },
+    "av-downloader": {
+      "categories": [
+        "software-engineering"
+      ],
+      "categories_auto": false,
+      "content_hash": "fce223b42fa5a471954e2dee9216578e4ddd837aefb691525509ccdd33b5db24",
+      "version": "1.0.0",
+      "version_source": "metadata"
     },
     "browser-skill": {
       "categories": [
@@ -2195,6 +2204,6 @@
       "version_source": "frontmatter"
     }
   },
-  "updated": "2026-12-20 02:55:14",
+  "updated": "2026-12-21 22:07:30",
   "version": 1
 }

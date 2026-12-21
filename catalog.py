@@ -195,6 +195,7 @@ _CATEGORY_OVERRIDES = {
     "web-access":             ["software-engineering"],
     "agent-reach":            ["software-engineering"],
     "audio-downloader":       ["software-engineering"],
+    "av-downloader":          ["software-engineering"],
     "douyin-open-cli":        ["software-engineering"],
     "openmotion":             ["software-engineering"],
     "vm-error-recovery":      ["debugging"],
