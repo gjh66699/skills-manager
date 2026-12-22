@@ -64,7 +64,7 @@
       ]
     }
   },
-  "revision": 77,
+  "revision": 78,
   "skills": {
     "agent-browser": {
       "categories": [
@@ -1556,7 +1556,6 @@
     },
     "softseep": {
       "categories": [
-        "core-orchestration",
         "security"
       ],
       "categories_auto": false,
@@ -2252,6 +2251,6 @@
       "content_hash": "33e3480b716aff6e84c13d3e9e609121dd0dba0a32d244d21ea6181a6b2921bf"
     }
   },
-  "updated": "2026-12-22 18:42:03",
+  "updated": "2026-12-22 19:27:06",
   "version": 1
 }

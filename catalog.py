@@ -211,7 +211,7 @@ _CATEGORY_OVERRIDES = {
     "apkseep":                ["security"],
     "client-license-validation-bypass": ["security"],
     "ida-reverse":            ["security"],
-    "softseep":               ["core-orchestration", "security"],
+    "softseep":               ["security"],  # 逆向领域自己的总控入口，不是通用 Worker 编排器
     "zerox-core":             ["core-orchestration"],
 }
 

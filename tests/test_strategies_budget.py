@@ -40,6 +40,11 @@ def _mk_skill(central: Path, name: str, desc: str = "demo skill for tests", extr
     return d
 
 
+def _is_link_kind(kind, expected):
+    # POSIX 上没有 junction：symlink 就是链接挂载的等价形态（CI 在 Linux 上跑）
+    return kind == expected or (expected == "junction" and kind == "symlink")
+
+
 class _Base(unittest.TestCase):
     """临时中心库 + 临时备份/临时目录。"""
 
@@ -104,8 +109,8 @@ class TestPerSkillJunction(_Base):
         # 真正执行：只删链接本身，不碰实体目录和中心库
         r = ms.apply_plan(a, plan, dry_run=False, confirm=True)
         self.assertTrue(r["ok"], r)
-        self.assertEqual(hub.link_kind(sd / "skill-a")[0], "junction")
-        self.assertEqual(hub.link_kind(sd / "skill-b")[0], "junction")
+        self.assertTrue(_is_link_kind(hub.link_kind(sd / "skill-a")[0], "junction"))
+        self.assertTrue(_is_link_kind(hub.link_kind(sd / "skill-b")[0], "junction"))
         self.assertFalse(os_lexists(sd / "skill-c"))
         self.assertTrue((sd / "my-own" / "SKILL.md").is_file())
         # 中心库完好
@@ -115,7 +120,7 @@ class TestPerSkillJunction(_Base):
         self.assertTrue(rec.is_file())
         rb = ms.rollback_mount(a["id"], r["backup_dir"])
         self.assertTrue(rb["ok"])
-        self.assertEqual(hub.link_kind(sd / "skill-c")[0], "junction")
+        self.assertTrue(_is_link_kind(hub.link_kind(sd / "skill-c")[0], "junction"))
 
     def test_unknown_skill_not_linked(self):
         _mk_skill(self.central, "skill-a")
@@ -141,7 +146,7 @@ class TestCopyMount(_Base):
             self.assertTrue(ok, msg)
             # 复制而不是 junction
             self.assertEqual(hub.link_kind(sd / "skill-a")[0], "copy")
-            self.assertNotEqual(hub.link_kind(sd / "skill-a")[0], "junction")
+            self.assertFalse(_is_link_kind(hub.link_kind(sd / "skill-a")[0], "junction"))
             self.assertIn("新增 1", msg)
 
             # 换成 skill-b：skill-a 是受管副本 → 移到备份；custom 保留
@@ -366,7 +371,7 @@ class TestWholeDirLink(_Base):
         self.assertTrue(r["ok"], r)
         self.assertFalse(ms.is_whole_dir_linked(a))
         self.assertFalse(hub._is_link(sd))
-        self.assertEqual(hub.link_kind(sd / "skill-a")[0], "junction")
+        self.assertTrue(_is_link_kind(hub.link_kind(sd / "skill-a")[0], "junction"))
         self.assertFalse(os_lexists(sd / "skill-b"))
         self.assertTrue((self.central / "skill-b" / "SKILL.md").is_file())
         self.assertEqual(ms.detect_strategy(a), "per_skill_junction")
@@ -505,7 +510,7 @@ class TestProfiles(_Base):
             # confirm=true 才写盘：项目 .agents/skills 链接 + skills.json 等
             w = profiles.export_project_config("demo", dry_run=False, confirm=True)
             self.assertTrue(w.get("ok"), w)
-            self.assertEqual(hub.link_kind(proj / ".agents" / "skills" / "skill-a")[0], "junction")
+            self.assertTrue(_is_link_kind(hub.link_kind(proj / ".agents" / "skills" / "skill-a")[0], "junction"))
             mf = json.loads((proj / ".agents" / "skills.json").read_text(encoding="utf-8"))
             self.assertEqual(sorted(mf["entries"][0]["include_only"]), ["skill-a", "skill-b"])
             # 中心库完好

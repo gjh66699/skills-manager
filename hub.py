@@ -1336,9 +1336,13 @@ def _is_link(p: Path) -> bool:
 
 
 def safe_rm_mount(p: Path):
-    """删除挂载点：链接只删链接本身，实体目录才递归"""
+    """删除挂载点：链接只删链接本身，实体目录才递归。
+
+    注意 POSIX 上目录符号链接不能用 rmdir（NotADirectoryError），必须走 safe_remove_link。
+    """
     if _is_link(p):
-        p.rmdir()
+        if not safe_remove_link(p):
+            p.unlink()
     else:
         shutil.rmtree(p)
 
