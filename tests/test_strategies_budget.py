@@ -54,11 +54,13 @@ class _Base(unittest.TestCase):
         self.central.mkdir()
         self.backup = self.tmp / "backup"
         self._orig = (hub.central_skills_dir, hub.BACKUP_DIR, hub.TMP_DIR,
-                      hub.discover_agents, hub.load_agents_cfg)
+                      hub.discover_agents, hub.load_agents_cfg, hub.AGENTS_CFG)
         hub.central_skills_dir = lambda: self.central
         hub.BACKUP_DIR = self.backup
         hub.TMP_DIR = self.tmp / "hubtmp"
         hub.TMP_DIR.mkdir(parents=True, exist_ok=True)
+        # agents.json 指向临时目录，测试里 save_agents_cfg 绝不能写进真实仓库配置
+        hub.AGENTS_CFG = self.tmp / "agents.json"
         hub.load_agents_cfg = lambda: {"enabled": None}
         catalog._dir_index_cache.clear()
         catalog._fm_cache.clear()
@@ -66,7 +68,7 @@ class _Base(unittest.TestCase):
 
     def tearDown(self):
         (hub.central_skills_dir, hub.BACKUP_DIR, hub.TMP_DIR,
-         hub.discover_agents, hub.load_agents_cfg) = self._orig
+         hub.discover_agents, hub.load_agents_cfg, hub.AGENTS_CFG) = self._orig
         catalog._dir_index_cache.clear()
         catalog._fm_cache.clear()
         catalog._body_cache.clear()
