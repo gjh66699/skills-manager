@@ -503,7 +503,12 @@ def plan_for_agent(agent, desired: list[str], cen: list[str] | None = None) -> d
             return plan
         if d:
             op = _filter_plan_deny(agent, sorted(desired_set), cen)
-            plan["ops"].append(op)
+            if "before_text" in op:
+                changed = op.get("before_text") != op.get("after_text")
+            else:
+                changed = op.get("after") != op.get("before")
+            if changed:
+                plan["ops"].append(op)
             plan["notes"].append(f"整目录链接保留不动，用 {FILTER_DIALECTS[d]['label']} 关闭多余技能")
             return plan
         # 无原生过滤：只能把整目录链接拆成真实目录 + 逐技能 junction

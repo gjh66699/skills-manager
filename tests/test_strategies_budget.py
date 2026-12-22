@@ -329,6 +329,26 @@ class TestDenyDialects(_Base):
                 self.assertTrue(r["ok"], r)
                 self.assertIn("skill-b", ms.read_filter_state(a)["exclude"])
 
+    def test_claude_whole_dir_plan_idempotent(self):
+        # 整目录链接 + 原生过滤：配置已是最新时计划应为空，不重复生成 write_config
+        _mk_skill(self.central, "skill-a")
+        _mk_skill(self.central, "skill-b")
+        sd = self.tmp / "claude-skills"
+        hub.make_junction(sd, self.central)
+        root = self.tmp / "claude-home"
+        root.mkdir()
+        cfg = root / "settings.json"
+        cfg.write_text(json.dumps({"skillOverrides": {"skill-b": "off"}}), encoding="utf-8")
+        a = {"id": "claude", "label": "Claude Code", "root": str(root), "skills_dir": str(sd),
+             "mcp_files": [], "plugins_dir": None, "aux_skill_dirs": [],
+             "skill_configs": [str(cfg)], "shared_skill_dirs": []}
+        p1 = ms.plan_for_agent(a, ["skill-a"])
+        self.assertEqual(p1["strategy"], "whole_dir_link")
+        self.assertFalse(any(o["op"] == "write_config" for o in p1["ops"]))
+        _mk_skill(self.central, "skill-c")
+        p2 = ms.plan_for_agent(a, ["skill-a"])
+        self.assertTrue(any(o["op"] == "write_config" for o in p2["ops"]))
+
 
 class TestWholeDirLink(_Base):
     def test_dir_link_counts_and_switch(self):
