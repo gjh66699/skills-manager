@@ -479,6 +479,28 @@ class TestProfiles(_Base):
             self.assertTrue(r["dry_run"])
             self.assertFalse(os_lexists(Path(a["skills_dir"]) / "agent-context-protocol"))
 
+    def test_keep_extra_survives_core_sync(self):
+        # agents.json 的 keep_extra：不在基线里的手动挂载，同步全局基线时不应被摘掉
+        _mk_skill(self.central, "agent-context-protocol")
+        _mk_skill(self.central, "extra-skill")
+        a = self.agent(aid="fake-agent")
+        sd = Path(a["skills_dir"])
+        hub.make_junction(sd / "extra-skill", self.central / "extra-skill")
+        hub.discover_agents = lambda: [a]
+        hub.load_agents_cfg = lambda: {"enabled": None, "keep_extra": {"fake-agent": ["extra-skill"]}}
+        plan = profiles.plan_global_core(agent_ids=["fake-agent"])
+        p = plan["plans"][0]
+        self.assertEqual(p["keep_extra"], ["extra-skill"])
+        self.assertEqual(p["desired"], ["agent-context-protocol", "extra-skill"])
+        self.assertFalse(any(o["op"] == "unlink" for o in p["ops"]))
+        # 不在 keep_extra 里的非基线链接仍会被摘掉
+        _mk_skill(self.central, "stray-skill")
+        hub.make_junction(sd / "stray-skill", self.central / "stray-skill")
+        plan2 = profiles.plan_global_core(agent_ids=["fake-agent"])
+        ops2 = plan2["plans"][0]["ops"]
+        self.assertTrue(any(o["op"] == "unlink" and o.get("name") == "stray-skill" for o in ops2))
+        self.assertFalse(any(o["op"] == "unlink" and o.get("name") == "extra-skill" for o in ops2))
+
     def test_export_project_config_dry_run(self):
         _mk_skill(self.central, "skill-a")
         _mk_skill(self.central, "skill-b")

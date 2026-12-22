@@ -497,7 +497,8 @@ def plan_for_agent(agent, desired: list[str], cen: list[str] | None = None) -> d
         d = dialect_for(agent)
         if d and FILTER_DIALECTS[d]["kind"] == "allow_deny":
             op = _filter_plan_antigravity(agent, sorted(desired_set), cen)
-            plan["ops"].append(op)
+            if op["after"] != op["before"]:
+                plan["ops"].append(op)
             plan["notes"].append("整目录链接保留不动，用原生 skills.json include_only 控制可见集合")
             return plan
         if d:

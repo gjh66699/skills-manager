@@ -64,7 +64,7 @@
       ]
     }
   },
-  "revision": 83,
+  "revision": 84,
   "skills": {
     "agent-browser": {
       "categories": [
@@ -72,7 +72,7 @@
         "frontend"
       ],
       "categories_auto": false,
-      "content_hash": "e40954f43a6e454002ab2c03dc923ad141d4012a0fa81a4246d3cc8f3b39e569",
+      "content_hash": "873ed082d412d2872d7c960fa1c38b4de6a179a56c95a6481ec4e527f635afb9",
       "license": "MIT",
       "license_source": "frontmatter",
       "upstream": {
@@ -126,7 +126,7 @@
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "83cd148b5378c4dfb5b79156a8d998f0c3e55140d85e4e3c4f6c0708aa751fb9",
+      "content_hash": "d88a0596ebef9cc77eab3afbc96300fdddb54e25d04d1f002af2e92c76f9efc8",
       "upstream": {
         "ref": "https://github.com/Panniantong/Agent-Reach",
         "type": "git"
@@ -140,21 +140,21 @@
         "ai-ml"
       ],
       "categories_auto": false,
-      "content_hash": "c4e187c37179ff51585c14f8462bbd7fd35a405aa20b090f7806fbf2e50de548"
+      "content_hash": "0391ef09759cab121f3e1a147ed89a1d7c8fc95697f8d188a90f3a6e1dc8537d"
     },
     "agnes-video": {
       "categories": [
         "ai-ml"
       ],
       "categories_auto": false,
-      "content_hash": "88f376395a6edeb7b343b766ba64507430d422ebf4753c3b543fa3d3b44c32cc"
+      "content_hash": "697129744b8c64ddb9bbcfe632fe7d55083b1d5ac07d58c862374c965f7b0f25"
     },
     "ai-music-video-clip-maker": {
       "categories": [
         "ai-ml"
       ],
       "categories_auto": false,
-      "content_hash": "e9bd5d8c2410b07c685233b2c4589c4ece103fde53fbbca4e9693c5d74b4d58d",
+      "content_hash": "ab32e421e1d07b456292fbbd7369719b2389f1e729e108c50bfe3fbd2de1618c",
       "upstream": {
         "ref": "@user_87b8e34f/ai-music-video-clip-maker",
         "type": "skillhub"
@@ -213,7 +213,7 @@
         "architecture"
       ],
       "categories_auto": false,
-      "content_hash": "fb7da1980c46e2f9c61ba1d0f2cb3b81f320ffc85911db25b8c0a701f8d70523"
+      "content_hash": "24f6d7d9b51f2361230c1d97a4b83edf49ca32e4212af5afac059e9fd78c7520"
     },
     "astryx": {
       "categories": [
@@ -221,14 +221,14 @@
         "architecture"
       ],
       "categories_auto": false,
-      "content_hash": "e7bc2f1a4f2a3e83a8996a9a3d5c3aee2dd6808abd0b9f625ecd00000ad9d2c9"
+      "content_hash": "d2a72f744fddc2b918c3538e5db73185d671a68db16b965cce68c9acb125feec"
     },
     "audit-context-building": {
       "categories": [
         "security"
       ],
       "categories_auto": false,
-      "content_hash": "3e0d925cae80983fcce11ddb880b5c0673bbfd65c2d44f623afef9f2f2d7795f",
+      "content_hash": "046105dde3f7ee8d54cb1a085124f4be52b3ea039afe8e975be272eb59128e1c",
       "installed_at": "2026-12-17",
       "license": "CC-BY-SA-4.0",
       "license_source": "repo LICENSE",
@@ -263,7 +263,7 @@
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "6527cbe9e2fb8387fe7126838625a3af7e790be3daf8bcb750e65a1377a6dc7e",
+      "content_hash": "98a6ceb3fd7865dc276a68a97479d73f732825b6eea1af16f3b5b4ddd9c943b4",
       "version": "1.0.0",
       "version_source": "metadata"
     },
@@ -273,7 +273,7 @@
         "frontend"
       ],
       "categories_auto": false,
-      "content_hash": "2b89685467fb9585ee38ae99012fdd5233a90482561187e31dc5df12991c66f8",
+      "content_hash": "1d4e6fe84d545bb9b300a71f7b2138ef68a72d2b81d664b12477b7e0e77b67f5",
       "version": "1.0.10",
       "version_source": "frontmatter"
     },
@@ -283,14 +283,14 @@
         "frontend"
       ],
       "categories_auto": false,
-      "content_hash": "8240aa87362dc66709c09fd0c5c8818683dbd845b6e98207fb1dc7870957fcb4"
+      "content_hash": "b144b1382207c3258a14022570c5f159611e684b9cd1bcba9276d676a00715e4"
     },
     "claude-design": {
       "categories": [
         "frontend"
       ],
       "categories_auto": false,
-      "content_hash": "e56cd9dea1fa26a04d940306f93bbf3aab0f8f3f6d5851da5d0d3c4bec5c4568",
+      "content_hash": "e3791a35c765f4dfb74eb75b560a9114744b51a136124c50350fae0ec67f062e",
       "license": "MIT",
       "license_source": "file"
     },
@@ -299,7 +299,7 @@
         "security"
       ],
       "categories_auto": false,
-      "content_hash": "b838114bcc27c1e34369e198603799a2bcd77b91536b7f21ce715b7ced1ec795"
+      "content_hash": "603a7c2f9c823dd7ab372372c340141bf0c4291beb2b7351cac7789f325a4dba"
     },
     "code-review-and-quality": {
       "categories": [
@@ -390,7 +390,7 @@
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "4120fb4377da9ffe2f0ccf06ef0e99d800133df551f30ab730e4c82abcff1c32",
+      "content_hash": "8f6a9111ef6e47f0b42a2aeaf0fb133d44012ce5797c5393d6d75f114938aeac",
       "license": "MIT",
       "license_source": "frontmatter",
       "tags": [
@@ -406,7 +406,7 @@
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "2c6a0323ac7e6964b3db88650f7271ecd60a61166b58aded2d039d138734e17e",
+      "content_hash": "74b3e3ee399eb397db12e7aea162afbf6b214ed97cfbe8095b62459f7ec08b8e",
       "license": "MIT",
       "license_source": "frontmatter",
       "upstream": {
@@ -488,7 +488,7 @@
         "architecture"
       ],
       "categories_auto": false,
-      "content_hash": "818b608b896f4e977d0ba805d22184cde65162a36bc8e5fa4b515fb4f1720bbf",
+      "content_hash": "98f80de937ebc526dd57bddb6ab23045c8cb47c649ac31e5931cb78305fc361d",
       "upstream": {
         "ref": "@ake/dev-god",
         "type": "skillhub"
@@ -557,7 +557,7 @@
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "f4dba723ca8c3afcfa6ea8f6015f9a04cf45d46ca12e9bc5c85d1bc859b7a7b8",
+      "content_hash": "4261627a07ec2f063cf8a3b05aaad29431616d6da5d11f2dd371e1da5a815db6",
       "license": "Proprietary",
       "license_source": "frontmatter",
       "version": "2.0.0",
@@ -604,7 +604,7 @@
         "frontend"
       ],
       "categories_auto": false,
-      "content_hash": "0e553bd0302a27be4973e1485ac5eb2b9f7c40c1000bfe2df41a56e502ca8e37",
+      "content_hash": "dfce003214d71c0e13c173c1e4a8ca3d6b8b74669c7d37e1af9a5ec535f36802",
       "version": "2.3.0",
       "version_source": "metadata"
     },
@@ -613,7 +613,7 @@
         "scientific-research"
       ],
       "categories_auto": false,
-      "content_hash": "71d31a85a7ab5c6a80307e4b6a73b8fa765a74e90de16aac4be182ca5192e3c2",
+      "content_hash": "6f42a170c063681c6e100e61fdb8b4706c89b561f18008265d24b84e4b179ee4",
       "installed_at": "2026-12-17",
       "license": "MIT",
       "license_source": "repo LICENSE.md",
@@ -678,7 +678,7 @@
         "core-orchestration"
       ],
       "categories_auto": false,
-      "content_hash": "d2fe7c75c7b476ce62c9484ba0d07916f3fe85ea2bdb54e684a6bd99cc55ba2d",
+      "content_hash": "52a8217780fabae215371fca49440fef02de086aa83de6da0e89867ed5f83a15",
       "tags": [],
       "upstream": {
         "ref": "https://github.com/mattpocock/skills",
@@ -692,7 +692,7 @@
         "frontend"
       ],
       "categories_auto": false,
-      "content_hash": "1889ce27a773b0a3ba589b970cd8eae364160961b22d55ed6f003513c4a35819",
+      "content_hash": "196f14e36afd444fe97c4ff3010c35b7f1aab4bb8ac6ec593bc4bf15b4283ade",
       "license": "MIT",
       "license_source": "frontmatter",
       "upstream": {
@@ -707,7 +707,7 @@
         "frontend"
       ],
       "categories_auto": false,
-      "content_hash": "097ebed7d9b1e946c8d025b2bbbe1bfce69e04c5ef0a527ea703c01575b46be4",
+      "content_hash": "e2d73c9929f9dcd1938f33cac5dbe4ddad4a717669b97ca5ed22f2dd6cdc4eb5",
       "license": "MIT",
       "license_source": "frontmatter"
     },
@@ -716,7 +716,7 @@
         "frontend"
       ],
       "categories_auto": false,
-      "content_hash": "e88957fad2a9913264dd4daa08e2bfae9456f9fad3567c7939603bdc8c534b75",
+      "content_hash": "661f841ddfe06f78d05aa5b44a221b80517773ad195664e465c2b370213ac503",
       "license": "MIT",
       "license_source": "frontmatter"
     },
@@ -725,7 +725,7 @@
         "frontend"
       ],
       "categories_auto": false,
-      "content_hash": "9b516c4f92dd4ed29ceb86edc0ea9557ea75da89b26fa0b643d70b5ef1af4204",
+      "content_hash": "9f49e150215bce5383c5bd95651f3deaf18347670637bb1c831f3dff1a19958b",
       "license": "MIT",
       "license_source": "frontmatter"
     },
@@ -734,7 +734,7 @@
         "frontend"
       ],
       "categories_auto": false,
-      "content_hash": "3cd8077f37fee17a7f1f46a59dab92b01adeddb09bd4cac7c4ad7077819cb6ca",
+      "content_hash": "311348c793c8c2cebbdc09a4145c7447360467388d5ed8ca39e88db4341dec46",
       "license": "MIT",
       "license_source": "frontmatter"
     },
@@ -743,7 +743,7 @@
         "frontend"
       ],
       "categories_auto": false,
-      "content_hash": "ad6910cd78b5351d8fe27bf97f4ecf0d8fea19e1fb77dfbb9e77661a05696e16",
+      "content_hash": "561b7ef4b2d3538805fe36a93a0dd2a0eaec7038c7ed5c1b94d9c70aab166668",
       "license": "MIT",
       "license_source": "frontmatter"
     },
@@ -752,7 +752,7 @@
         "frontend"
       ],
       "categories_auto": false,
-      "content_hash": "3934e5f60981d47f694946f463003c9cc5e1a4481623c66a29d260aabc4aff47",
+      "content_hash": "c97c15678160252c5d7159cd71b68216e6444c4796f813fe05f88e32de929791",
       "license": "MIT",
       "license_source": "frontmatter"
     },
@@ -761,7 +761,7 @@
         "frontend"
       ],
       "categories_auto": false,
-      "content_hash": "cdd82e24535738ca61f786fdd26c7566245de6150ac9876ab74e12277296d231",
+      "content_hash": "76f9fac3b42c762ec45a42d72b2015553253cbd77cb314c470906eb55b613b6c",
       "license": "MIT",
       "license_source": "frontmatter"
     },
@@ -770,7 +770,7 @@
         "frontend"
       ],
       "categories_auto": false,
-      "content_hash": "87561ca4b123684a6aa698d077043cff34cd27e09e961b80bf04d30fe465d7be",
+      "content_hash": "fe6a2090fe82ac3b5f44b15f19d6375d4b92f931239c10909e58503f4617fdce",
       "license": "MIT",
       "license_source": "frontmatter"
     },
@@ -779,7 +779,7 @@
         "frontend"
       ],
       "categories_auto": false,
-      "content_hash": "4789c8b0d5ff29bb66457b74d4dcee53c784bb96fb2d54d5276dda2936834be3",
+      "content_hash": "08e71621b13e6b19f24db5b100d50e41f7d2a2650fa5eadf79685c0f1bc1e662",
       "version": "2.0.0",
       "version_source": "frontmatter"
     },
@@ -788,7 +788,7 @@
         "ai-ml"
       ],
       "categories_auto": false,
-      "content_hash": "126d00eaad24e4fcfff571953791f7953963dc1f563a8af35c30b9313c594507",
+      "content_hash": "89864786d62dc2bf7197b1bf25a97ce2d83dd8c56a3a0b0947baa56a0b6a053b",
       "installed_at": "2026-12-17",
       "license": "Apache-2.0",
       "license_source": "repo LICENSE",
@@ -816,7 +816,7 @@
         "ai-ml"
       ],
       "categories_auto": false,
-      "content_hash": "466a8a7a0210ab7eaa5371377a2536839deb2fdfe2640e3a86c5d687a729bb26",
+      "content_hash": "b5bad8a6431fa69c899c5103b9505ef4d8814f655127cfb4ccfbb1a47fd63456",
       "installed_at": "2026-12-17",
       "license": "Apache-2.0",
       "license_source": "repo LICENSE",
@@ -844,7 +844,7 @@
         "scientific-research"
       ],
       "categories_auto": false,
-      "content_hash": "6c24183201da541bd538335144358df022fd9cfc6bb334b3f9f312dbd2a0899c",
+      "content_hash": "7b53706022e0db2c07c7cc31a7644279966733464cdb05a82f598ee367000486",
       "installed_at": "2026-12-17",
       "license": "Apache-2.0",
       "license_source": "repo LICENSE",
@@ -873,7 +873,7 @@
         "computer-vision"
       ],
       "categories_auto": false,
-      "content_hash": "1e46d1759d25064316eeed774a3c24231a06844b08ec329d105e2fe49b67c708",
+      "content_hash": "21b209070067cf1247e74f6434d4a3baa4ba87f79fb881526656cddd3f5fcbeb",
       "installed_at": "2026-12-17",
       "license": "Apache-2.0",
       "license_source": "repo LICENSE",
@@ -922,7 +922,7 @@
         "scientific-research"
       ],
       "categories_auto": false,
-      "content_hash": "4f9d1c55d5985b64cdecbe76179cddaa7c9351c9943663a353ada3e8daab6b0e",
+      "content_hash": "0fff451efaa37d5825b6503bb436fc5ab6a01ea5194bc076d78c2feb718b0bae",
       "installed_at": "2026-12-17",
       "license": "Apache-2.0",
       "license_source": "per-skill LICENSE.txt",
@@ -950,7 +950,7 @@
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "32c6114a08cbe4074a03d73bd65ff4ddc876a386266a45f7f527c970dae95bf5",
+      "content_hash": "40f5da75ee0ec6967a8457c8fb2ca8af95f3d88e130046624e9796b835e275a0",
       "version": "1.1.0",
       "version_source": "frontmatter"
     },
@@ -960,7 +960,7 @@
         "scientific-research"
       ],
       "categories_auto": false,
-      "content_hash": "199b6582e6b06d69dbf24c012df53e3b28b099c7238a089398c0a955d7ed7f38",
+      "content_hash": "11ad365f3c3acfcd218be9a1f80d22559ff0b5444a5089de20699ba168587ba2",
       "installed_at": "2026-12-17",
       "license": "MIT",
       "license_source": "repo LICENSE.md",
@@ -1018,7 +1018,7 @@
         "3d-rendering"
       ],
       "categories_auto": false,
-      "content_hash": "7f90740ed3e9107f1b0afd0f630c0c508d2968a27bb1191b3a6820ea2826b2bb",
+      "content_hash": "12c163b43ad3132b83a169eafe69f3d163ad932e9e40c8ef84ca0a0ddc2277a2",
       "license": "MIT",
       "license_source": "frontmatter"
     },
@@ -1027,7 +1027,7 @@
         "3d-rendering"
       ],
       "categories_auto": false,
-      "content_hash": "27c2488613df39ded7e082d3b8f93786491ac8f1e8823241a26b9f39c71f730c",
+      "content_hash": "271c083992ad033728ad87712c0e82a4c3877ae4e110600d87e3051ee2207308",
       "license": "MIT",
       "license_source": "frontmatter"
     },
@@ -1036,7 +1036,7 @@
         "3d-rendering"
       ],
       "categories_auto": false,
-      "content_hash": "ced6bc71d7f6c0461e57c9dd8cd5dfa4f70dc18ffa5419ce7b015be424150e46"
+      "content_hash": "5721266c9cebe07f6c23e4ee88c39c974b5d5264f26df2fc617504dd41ee46fa"
     },
     "modern-web-guidance": {
       "categories": [
@@ -1044,7 +1044,7 @@
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "0a064c33093c274af18ba5e6b686d736798e839de88038ba64e9969348841dea",
+      "content_hash": "a7379142aa27c21de6e3f3f7bcaf2ce1efbf2520d218a31d9615fa3330f4dd71",
       "version": "1.0.0",
       "version_source": "package.json"
     },
@@ -1076,7 +1076,7 @@
         "frontend"
       ],
       "categories_auto": false,
-      "content_hash": "a162b2e4796ed5e789150a3bf16f6c0bf777f5cd5d1f5db605e5699299acdc82",
+      "content_hash": "01c59b607ce90da9e536858990c4fbfdbec32853f6be15184174a54c97b5295a",
       "license": "MIT",
       "license_source": "file",
       "version": "0.34.7",
@@ -1087,7 +1087,7 @@
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "ac9082e9388fba9d52dd8aa28a679c1d1a8e7639e30b3ec6b956e69d7ff89bb9",
+      "content_hash": "0acb5c69368ddba78d43d38539df946eed3a13849d8353c14b565227cc03622b",
       "upstream": {
         "ref": "C:\\Users\\gjh66\\.codex/skills\\openmotion",
         "type": "import"
@@ -1107,7 +1107,7 @@
         "core-orchestration"
       ],
       "categories_auto": false,
-      "content_hash": "4ec03f5d7f15b81c5f8721cdb6e70a612f42cedcb77ad5da1dfc71fca2a1d25f",
+      "content_hash": "00983afd6654eb2d4a7cdc898e6deb7bf7416d5e7dcd1acb0623c2a2ecf92fd6",
       "tags": []
     },
     "orca-team-local": {
@@ -1135,7 +1135,7 @@
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "eeff4040078bf35989cd5b834e92d640693dbd38d3add10ffd2202e456fa0650",
+      "content_hash": "d3509f9a1871fcb6cbca0668157b6d5a882bcdf27cc1a031c8da8692cf73c8d1",
       "license": "Proprietary. LICENSE.txt has complete terms",
       "license_source": "frontmatter",
       "version": "1.0.1",
@@ -1202,7 +1202,7 @@
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "5cb38107b82186c8f5287fb88e14057aab24b6065c26827995a71cb0d283429b",
+      "content_hash": "5fb187ab4c88db68f0789de8a0fffad588098d0395aa9d3e3384444de0620d1a",
       "version": "1.7.1",
       "version_source": "frontmatter"
     },
@@ -1211,7 +1211,7 @@
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "c0972b3edfde21bbb41b172faba976b191f7d4278d38da1251c360c0976e99c2",
+      "content_hash": "8f97cfd2328a158f6a975125c4053ad5cd575a918e8b0df40c45c608d6e29e3f",
       "license": "MIT",
       "license_source": "metadata",
       "upstream": {
@@ -1227,7 +1227,7 @@
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "ea7c9c0e73dd0a6cdf102abbe8344bcf0836950d2a4b6beccdfb5c3da5223457",
+      "content_hash": "9b16475b88915ebf42c6432da26ae5f1df62dc14092989a0e32b0b30b8c39fc7",
       "version": "2.0.0",
       "version_source": "frontmatter"
     },
@@ -1236,7 +1236,7 @@
         "ai-ml"
       ],
       "categories_auto": false,
-      "content_hash": "4a44b1afa93f3fb0a20b514de6aac56a9d0903ed8171a0fa06381733beaedc54",
+      "content_hash": "56faff29947392e9491dedb5090e02ae3a906eb1daa41472b263c3f68c52147b",
       "installed_at": "2026-12-17",
       "license": "MIT",
       "license_source": "repo LICENSE.md",
@@ -1266,7 +1266,7 @@
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "84625e489becab38dd1c83f7662c569ad40185bc5d499de1a41710d5b23bfce6",
+      "content_hash": "9877c52cedde779597918019c5acea1cc5ebf486e783f5d8f66d03e75d4f6481",
       "version": "1.0.4",
       "version_source": "frontmatter"
     },
@@ -1302,7 +1302,7 @@
         "frontend"
       ],
       "categories_auto": false,
-      "content_hash": "748b6ccd72c4fa4cc88784578a68ea7934661c4020ba662128a4026bee9429dd"
+      "content_hash": "ec9c3b4792fdb9a8b04160c277880f03261534336525d5b3838f157f84532a9f"
     },
     "saot-research-preflight": {
       "categories": [
@@ -1312,7 +1312,7 @@
         "project-specific"
       ],
       "categories_auto": false,
-      "content_hash": "f738fcd611343d4ac0d6c06e05821a9639bc07f3e1dbc1fd81098ff9d25fd8e1",
+      "content_hash": "b5c3d4d054a282ebf24c6995a5c7f4349255cfe0dc6b263b98577e71e8c39cdc",
       "depends_on": [],
       "notes": "SAOT 项目专用科研预检技能。scope=project-only，不要全局挂载。",
       "tags": [
@@ -1340,7 +1340,7 @@
         "scientific-research"
       ],
       "categories_auto": false,
-      "content_hash": "485c2323dd20a74309a600324d1dc508856759b59d35431e691d6b8468f022cf",
+      "content_hash": "5a0539c22e97172eef4c78030e19d69a076e4b15686caac6e01aaf028f464b8a",
       "installed_at": "2026-12-17",
       "license": "MIT",
       "license_source": "repo LICENSE.md",
@@ -1370,7 +1370,7 @@
         "scientific-research"
       ],
       "categories_auto": false,
-      "content_hash": "4d35a8cbe8e1c8bd707e37a3b0bc3deb4e8db14c71ad53e34723cc9f54787966",
+      "content_hash": "ef95fa19a64a30e35ed5bfe35374b7421957450bf6666b3d9be8380c8cb84599",
       "installed_at": "2026-12-17",
       "license": "MIT",
       "license_source": "repo LICENSE.md",
@@ -1402,7 +1402,7 @@
         "scientific-research"
       ],
       "categories_auto": false,
-      "content_hash": "f344df0aa0f8878ddf5106591d1ffff663fbdfe2aa682c3ea2a582481c1944fc",
+      "content_hash": "1d255ba2b40fd3a733529c5d2692ccc72fc76e27d7b6adddc6fc62a40f6698d5",
       "installed_at": "2026-12-17",
       "license": "MIT",
       "license_source": "repo LICENSE.md",
@@ -1488,7 +1488,7 @@
         "security"
       ],
       "categories_auto": false,
-      "content_hash": "dc4303ea1c8ca0b11623ddd0cfa1764c5eba7c27455b71c0843f94f44732211b",
+      "content_hash": "752649b930770e15642cb45abe6be3462798ea6bcbe9e2b11edf2ce637f35dda",
       "installed_at": "2026-12-17",
       "license": "Apache-2.0",
       "license_source": "per-skill LICENSE.txt",
@@ -1558,7 +1558,7 @@
         "security"
       ],
       "categories_auto": false,
-      "content_hash": "3d630b881a697dbc9a9c3c311fcab70f2e2c6fb502becdeb47684319ae86adc5",
+      "content_hash": "4ccb5569fc52c67ab0f1597f58cf5861614ed8248d05559444b55912aaa8038e",
       "license": "MIT",
       "license_source": "frontmatter"
     },
@@ -1597,7 +1597,7 @@
         "scientific-research"
       ],
       "categories_auto": false,
-      "content_hash": "e5a76e97e7fe5897c27ef87e1546466ecefc9ce589da252e730b503bc92c7c59",
+      "content_hash": "b0607bdc919e93b5b1f619b78518da67b15c5abae4aa6754a19053da8e482572",
       "installed_at": "2026-12-17",
       "license": "MIT",
       "license_source": "repo LICENSE.md",
@@ -1628,7 +1628,7 @@
         "scientific-research"
       ],
       "categories_auto": false,
-      "content_hash": "12a99c5c87908addb21c0d5c1c62c92ad6c95e5f6e5bfdd8d54d36ec5633b91a",
+      "content_hash": "b7ce36ab449ac771383cdc7d80d544a03553b252db5842edc41c24ccb8c917c9",
       "installed_at": "2026-12-17",
       "license": "MIT",
       "license_source": "repo LICENSE.md",
@@ -2040,7 +2040,7 @@
         "ai-ml"
       ],
       "categories_auto": false,
-      "content_hash": "a91dc2cefb42ce779badfe6f05d77752c2e79f0cc1c0e96be9a71de16710d358",
+      "content_hash": "e72b459eac82601b55d3dc2d4a7e6624a6183bad2328d1c91eae983e483a3687",
       "installed_at": "2026-12-17",
       "license": "MIT",
       "license_source": "repo LICENSE.md",
@@ -2071,7 +2071,7 @@
         "scientific-research"
       ],
       "categories_auto": false,
-      "content_hash": "3754a371fadeab14aa1811e3a64a938668d82139741ce5810ff1c4d0f9d3d933",
+      "content_hash": "395a85fe3acff195d4ac10fb14d95047396a1bfa384a7c184ff624d95e4c1cde",
       "installed_at": "2026-12-17",
       "license": "MIT",
       "license_source": "repo LICENSE.md",
@@ -2101,7 +2101,7 @@
         "frontend"
       ],
       "categories_auto": false,
-      "content_hash": "9abf88c2059f18e6fd24bc6178de783de85242991e03d55b587250ccdf7da9e8",
+      "content_hash": "51c3db6e688d3d288b02ca31ebd350afd627dc9ab793c0a595989ddbbb46c111",
       "license": "CC-BY-4.0",
       "license_source": "frontmatter"
     },
@@ -2110,7 +2110,7 @@
         "frontend"
       ],
       "categories_auto": false,
-      "content_hash": "28ca16fc27133912dce370e805249dd92904ba8e7ebc7c80783c3ff1fc5b1260",
+      "content_hash": "3d5af736a6b65e85d35cb6035a0af040d025bf28c2851e4126ad644b4d91efce",
       "installed_at": "2026-12-17",
       "license": "MIT",
       "license_source": "repo README (MIT)",
@@ -2139,7 +2139,7 @@
         "frontend"
       ],
       "categories_auto": false,
-      "content_hash": "b0b068f2d2de3b250b038fdb78b3dba6b72db7dc386de30e9470aa9c202c4fcc",
+      "content_hash": "0a557b791de37c7c0d89276f339395fede67833c8210031eaf1e74b522ba7ee0",
       "installed_at": "2026-12-17",
       "license": "MIT",
       "license_source": "repo README (MIT)",
@@ -2205,7 +2205,7 @@
         "debugging"
       ],
       "categories_auto": false,
-      "content_hash": "19917fe5b4222c1e5e83fffdff9cb70650ca508ef9b86e9940f4eb3c7461262c",
+      "content_hash": "b9c3e940d85589bee9f43feea1f5ec544dd25d8e5eb080b3e6da23ea9d93446e",
       "version": "1.0.0",
       "version_source": "frontmatter"
     },
@@ -2236,7 +2236,7 @@
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "b6be766135253157d7c4499f296aa71a06e0d047b0a770e630e3da5527bc8847",
+      "content_hash": "fa5fd942c7873e7f3dfb43250c2848340c683b6c140c3d02e203713614a55ccc",
       "license": "Proprietary. LICENSE.txt has complete terms",
       "license_source": "frontmatter",
       "version": "1.0.1",
@@ -2247,9 +2247,9 @@
         "core-orchestration"
       ],
       "categories_auto": false,
-      "content_hash": "33e3480b716aff6e84c13d3e9e609121dd0dba0a32d244d21ea6181a6b2921bf"
+      "content_hash": "c438bafaa031166c0b8adef6cd77da9931693ff9f5164d2cb3578a49433f2116"
     }
   },
-  "updated": "2026-12-22 19:54:09",
+  "updated": "2026-12-22 20:12:22",
   "version": 1
 }

@@ -135,18 +135,33 @@ def _target_agents(agent_ids=None, include_disabled=False) -> list[dict]:
     return out
 
 
+def _keep_extra(cfg: dict | None = None) -> dict:
+    """agents.json 里的 keep_extra：{agent_id: [技能名]}，收敛基线时按 Agent 额外保留的挂载。"""
+    cfg = cfg if cfg is not None else hub.load_agents_cfg()
+    ke = cfg.get("keep_extra")
+    if not isinstance(ke, dict):
+        return {}
+    return {str(k): [str(x) for x in v] for k, v in ke.items() if isinstance(v, list)}
+
+
 def plan_global_core(agent_ids=None, include_disabled=False, core=None) -> dict:
     cen = ms.central_names()
+    cen_set = set(cen)
     g = global_core(cen)
-    desired = sorted(core) if core is not None else g["skills"]
+    base = sorted(core) if core is not None else g["skills"]
+    keep_map = _keep_extra()
     plans = []
     for a in _target_agents(agent_ids, include_disabled):
+        # 按 Agent 额外保留的挂载（如 workbuddy 的 av-downloader 与逆向技能）：不随基线收敛被摘掉
+        extra = sorted(n for n in set(keep_map.get(a["id"]) or []) if n in cen_set and n not in base)
+        desired = sorted(set(base) | set(extra))
         p = ms.plan_for_agent(a, desired, cen)
         p["desired"] = desired
+        p["keep_extra"] = extra
         plans.append(p)
     return {
         "ok": True, "dry_run": True, "profile": "core-global",
-        "core": desired, "core_count": len(desired),
+        "core": base, "core_count": len(base),
         "project_only_excluded": sorted(set(hub.project_only_names())),
         "global_core_meta": g,
         "plans": plans,
@@ -154,10 +169,12 @@ def plan_global_core(agent_ids=None, include_disabled=False, core=None) -> dict:
             "agents": len(plans),
             "needs_confirm": sum(1 for p in plans if p.get("requires_confirm")),
             "ops_total": sum(len(p.get("ops") or []) for p in plans),
+            "keep_extra_total": sum(len(p.get("keep_extra") or []) for p in plans),
             "strategies": {p["strategy"]: sum(1 for q in plans if q["strategy"] == p["strategy"])
                            for p in plans},
         },
-        "note": "dry-run：未改动任何目录或配置。确认后传 confirm=true 才执行；写前自动备份。",
+        "note": "dry-run：未改动任何目录或配置。确认后传 confirm=true 才执行；写前自动备份。"
+                " agents.json 的 keep_extra 可按 Agent 额外保留不在基线里的挂载。",
     }
 
 
