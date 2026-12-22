@@ -1,5 +1,20 @@
 # 开源高质量 Skills 调研、筛选与安装报告
 
+> **⚠️ 历史快照**：本文是 **2026-12-17** 安装轮次的报告，下方所有表格里的数字（116 技能、catalog rev 67、57 工具等）都是当时状态，后续已多次变化。最新状态见下面这张表。
+
+## 现状速览（2026-12-22 更新）
+
+| 项目 | 当前状态 |
+|---|---|
+| 中心库技能数 | **120**（116 → 纳入 av-downloader → 归档 manage-skills → 收编 apkseep / client-license-validation-bypass / ida-reverse / softseep / zerox-core → 移除旧版 audio-downloader） |
+| 全局基线 | **30** 个（含 orca-cli / orca-team-local / orchestration；description 全部 ≤200 字符） |
+| Agent | 发现 27 个，启用 16 个；Antigravity 整目录链接 + skills.json `include_only=30`，辅助目录同名重叠已清空 |
+| catalog | revision 83，120 条；categories 120/120、content_hash 120/120；license 76/120、upstream_ref 64/120、tags 56/120、version 44/120、depends_on 0/120（其余为技能未声明或无可核实来源，不编造） |
+| 外部 MCP 配置管理 | **已移除**（2026-12-20），回归纯 Skills 管理；只对外提供自身 MCP Server：61 工具（31 只读 / 17 破坏性 / 4 联网 / 9 只增不改），只读适配器 27 工具 |
+| 测试与 CI | 143 个单元测试通过；CI 四个 job 全绿（py3.11 / py3.13 / MCP 握手 / docker） |
+
+---
+
 - 日期：2026-12-17
 - 执行：WorkBuddy（Skills Manager 维护方）
 - 目标目录：`E://dev_cache//agent//agent-skills//skills`（Skills Manager 中心库）

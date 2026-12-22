@@ -2246,6 +2246,31 @@ def _license_from_file(d: Path) -> str | None:
     return None
 
 
+def _version_from_manifest(d: Path) -> str | None:
+    """从技能目录顶层 package.json / pyproject.toml 读取版本（仅当 name 与技能目录同名才算，避免误用子工具版本）。"""
+    if d is None or not d.is_dir():
+        return None
+    pj = d / "package.json"
+    if pj.is_file():
+        try:
+            j = json.loads(pj.read_text(encoding="utf-8-sig"))
+            if isinstance(j, dict) and str(j.get("name") or "") == d.name and j.get("version"):
+                return str(j["version"]).strip()
+        except Exception:
+            pass
+    pp = d / "pyproject.toml"
+    if pp.is_file():
+        try:
+            import tomllib
+            j = tomllib.loads(pp.read_text(encoding="utf-8-sig"))
+            proj = j.get("project") if isinstance(j, dict) else None
+            if isinstance(proj, dict) and str(proj.get("name") or "") == d.name and proj.get("version"):
+                return str(proj["version"]).strip()
+        except Exception:
+            pass
+    return None
+
+
 def _dir_content_hash(d: Path) -> str | None:
     """技能目录内容哈希：SKILL.md + 资源文件名与大小。用于和安装记录比对。"""
     md = hub.find_skill_md(d)
@@ -2278,6 +2303,7 @@ def backfill_metadata(dry_run: bool = True) -> dict:
       1. SKILL.md frontmatter（version / license / github / homepage / tags）
       2. 技能目录内的 _skillhub_meta.json / _meta.json（安装记录）
       3. 技能目录内的 LICENSE / COPYING 原文（许可证类型）
+      4. 技能目录顶层的 package.json / pyproject.toml（name 同名时的 version）
 
     查不到就保持 unknown，绝不编造版本、来源或依赖。
     已有的人工值不会被覆盖。
@@ -2293,10 +2319,17 @@ def backfill_metadata(dry_run: bool = True) -> dict:
         e = data["skills"].setdefault(nm, {})
         changes: dict = {}
 
-        # version：frontmatter / sidecar 已在 skill_meta 里合并，这里只落盘留痕
+        # version：frontmatter / sidecar 已在 skill_meta 里合并，这里只落盘留痕；
+        # 缺失时再看技能目录顶层 package.json / pyproject.toml（name 同名才算）
         if m["version"] and not e.get("version"):
             changes["version"] = m["version"]
             changes["version_source"] = m["sources"]["version"]
+        elif not e.get("version"):
+            d0 = skill_dir(nm)
+            vf = _version_from_manifest(d0) if d0 is not None else None
+            if vf:
+                changes["version"] = vf
+                changes["version_source"] = "package.json"
 
         # license：frontmatter / sidecar 优先，其次目录内 LICENSE 文件（可复核的原文）
         if m["license"] and not e.get("license"):
@@ -2382,6 +2415,7 @@ def metadata_coverage() -> dict:
                          "percent": round(100 * v / total, 1)}
                      for k, v in fields.items()},
         "skills": rows,
+        "note": "unknown = 技能本身未声明该字段或没有可核实来源（如上游 SKILL.md 不写 version），不是缺陷；本工具只记录可核实来源，不自动编造。",
     }
 
 

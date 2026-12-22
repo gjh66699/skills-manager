@@ -64,7 +64,7 @@
       ]
     }
   },
-  "revision": 79,
+  "revision": 83,
   "skills": {
     "agent-browser": {
       "categories": [
@@ -198,6 +198,12 @@
       "content_hash": "8c2bf545a6f0a6d4109ac301fbddc5c784b28cf2ffd3de7833367b7c365d2937",
       "license": "MIT — see LICENSE at the repository root",
       "license_source": "frontmatter",
+      "upstream": {
+        "ref": "https://github.com/newliver666/apk-reverse",
+        "repo": "https://github.com/newliver666/apk-reverse",
+        "type": "git"
+      },
+      "upstream_source": "skill-note",
       "version": "1.0",
       "version_source": "metadata"
     },
@@ -216,15 +222,6 @@
       ],
       "categories_auto": false,
       "content_hash": "e7bc2f1a4f2a3e83a8996a9a3d5c3aee2dd6808abd0b9f625ecd00000ad9d2c9"
-    },
-    "audio-downloader": {
-      "categories": [
-        "software-engineering"
-      ],
-      "categories_auto": false,
-      "content_hash": "70f9e98e42b7ffdf8d72719ebef5aa584fddec82469293fad2f3331c9f90b572",
-      "version": "1.0.0",
-      "version_source": "metadata"
     },
     "audit-context-building": {
       "categories": [
@@ -1047,7 +1044,9 @@
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "0a064c33093c274af18ba5e6b686d736798e839de88038ba64e9969348841dea"
+      "content_hash": "0a064c33093c274af18ba5e6b686d736798e839de88038ba64e9969348841dea",
+      "version": "1.0.0",
+      "version_source": "package.json"
     },
     "motion-lab": {
       "categories": [
@@ -2251,6 +2250,6 @@
       "content_hash": "33e3480b716aff6e84c13d3e9e609121dd0dba0a32d244d21ea6181a6b2921bf"
     }
   },
-  "updated": "2026-12-22 19:37:02",
+  "updated": "2026-12-22 19:54:09",
   "version": 1
 }
