@@ -2391,6 +2391,26 @@ ACTIONS = {
 
 # ---------------------------------------------------------------- HTTP
 
+def post_origin_ok(origin: str | None, host: str | None, sec_fetch_site: str | None) -> bool:
+    """POST 写接口的跨站保护：只放行同源请求。
+
+    - 浏览器发出的跨站 POST 一定带 Origin；Origin 的 netloc 必须与 Host 完全一致
+    - Sec-Fetch-Site 为 cross-site / same-site（不同端口也算）一律拒绝
+    - 没有 Origin 也没有 Sec-Fetch-Site（curl、本地脚本、MCP 直调）放行
+    """
+    site = (sec_fetch_site or "").strip().lower()
+    if site and site not in ("same-origin", "none"):
+        return False
+    if origin:
+        try:
+            import urllib.parse as _up
+            netloc = _up.urlparse(origin).netloc
+        except Exception:
+            return False
+        return bool(host) and netloc == host
+    return True
+
+
 def make_handler():
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     import urllib.parse
@@ -2416,11 +2436,12 @@ def make_handler():
                 if not UI_FILE.is_file():
                     return self._send(500, "ui/index.html 缺失", "text/plain; charset=utf-8")
                 return self._send(200, UI_FILE.read_text(encoding="utf-8"), "text/html; charset=utf-8")
-            if path == "/three.min.js":
-                fp = UI_FILE.parent / "three.min.js"
+            if path in ("/three.module.min.js", "/three.min.js"):
+                fn = "three.module.min.js" if path.endswith("module.min.js") else "three.min.js"
+                fp = UI_FILE.parent / fn
                 if fp.is_file():
                     return self._send(200, fp.read_bytes(), "application/javascript; charset=utf-8")
-                return self._send(404, {"error": "three.min.js 缺失"})
+                return self._send(404, {"error": fn + " 缺失"})
             if path == "/api/state":
                 try:
                     return self._send(200, scan())
@@ -2591,6 +2612,11 @@ def make_handler():
             return self._send(404, {"error": "not found"})
 
         def do_POST(self):
+            if not post_origin_ok(self.headers.get("Origin"),
+                                  self.headers.get("Host"),
+                                  self.headers.get("Sec-Fetch-Site")):
+                return self._send(403, {"ok": False,
+                                       "msg": "拒绝跨站请求：Origin 与本服务不一致"})
             path = urllib.parse.urlparse(self.path).path
             n = int(self.headers.get("Content-Length") or 0)
             try:

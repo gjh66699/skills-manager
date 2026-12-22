@@ -249,6 +249,7 @@ agent, configure it by hand — copy-paste snippets per agent are in [docs/MCP-S
 
 ## Safety
 
+- The local HTTP API only accepts same-origin POSTs (Origin / Sec-Fetch-Site checked)
 - Every write is backed up to `backup/<timestamp>/` first
 - Deletion moves to a trash folder, recoverable
 - Only links are touched; physical directories are left alone unless you ask
@@ -475,6 +476,7 @@ agent 是**自动探测**的：扫描用户目录与已知位置中包含 `skill
 
 ### 安全
 
+- 本地 HTTP 接口的 POST 只接受同源请求（校验 Origin / Sec-Fetch-Site）
 - 所有写操作前自动备份到 `backup/<时间戳>/`
 - 删除 skill 是**移到回收区**，不是 `rm`，可恢复
 - 只处理链接，实体目录不碰（除非你显式要求转链接）

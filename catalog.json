@@ -64,7 +64,7 @@
       ]
     }
   },
-  "revision": 74,
+  "revision": 77,
   "skills": {
     "agent-browser": {
       "categories": [
@@ -87,7 +87,7 @@
         "core-orchestration"
       ],
       "categories_auto": false,
-      "content_hash": "f1cf1ec44223f6c09600f8686c22483b578bcce06bc4176b227bd575fd8c15b2",
+      "content_hash": "47582a9f6c814bffa6b0a21ebd54136fca30596d15e0ffe35745702cb13cdd9c",
       "license": "MIT",
       "license_source": "frontmatter",
       "notes": "跨执行框架复用的多 Agent 上下文协议。",
@@ -168,7 +168,7 @@
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "f4910371680fc336b77f5b5fd0ac8bcd923774cf8225e8d36853fc4d7cd40982",
+      "content_hash": "878229117e03babc0a6e776a6223ef9c5791a993532e314361465986049cd41f",
       "installed_at": "2026-12-17",
       "license": "MIT",
       "license_source": "repo LICENSE",
@@ -189,6 +189,17 @@
         "repo": "https://github.com/addyosmani/agent-skills",
         "type": "git"
       }
+    },
+    "apkseep": {
+      "categories": [
+        "security"
+      ],
+      "categories_auto": false,
+      "content_hash": "8c2bf545a6f0a6d4109ac301fbddc5c784b28cf2ffd3de7833367b7c365d2937",
+      "license": "MIT — see LICENSE at the repository root",
+      "license_source": "frontmatter",
+      "version": "1.0",
+      "version_source": "metadata"
     },
     "apple-design": {
       "categories": [
@@ -211,7 +222,7 @@
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "9f1056903cd4e354ded05c221a20f852057e00c3aad52a617c440931f1bfb581",
+      "content_hash": "70f9e98e42b7ffdf8d72719ebef5aa584fddec82469293fad2f3331c9f90b572",
       "version": "1.0.0",
       "version_source": "metadata"
     },
@@ -255,7 +266,7 @@
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "fce223b42fa5a471954e2dee9216578e4ddd837aefb691525509ccdd33b5db24",
+      "content_hash": "81cbbc0042bf0dfd84cc4227e92a946230bbb04e861cd6a95b77491238beb06b",
       "version": "1.0.0",
       "version_source": "metadata"
     },
@@ -282,7 +293,16 @@
         "frontend"
       ],
       "categories_auto": false,
-      "content_hash": "e56cd9dea1fa26a04d940306f93bbf3aab0f8f3f6d5851da5d0d3c4bec5c4568"
+      "content_hash": "e56cd9dea1fa26a04d940306f93bbf3aab0f8f3f6d5851da5d0d3c4bec5c4568",
+      "license": "MIT",
+      "license_source": "file"
+    },
+    "client-license-validation-bypass": {
+      "categories": [
+        "security"
+      ],
+      "categories_auto": false,
+      "content_hash": "b838114bcc27c1e34369e198603799a2bcd77b91536b7f21ce715b7ced1ec795"
     },
     "code-review-and-quality": {
       "categories": [
@@ -290,7 +310,7 @@
         "testing"
       ],
       "categories_auto": false,
-      "content_hash": "21017e3337407e60745f06a46cba03dacd0dc17e9d35aec3b6381ffcbb23f206",
+      "content_hash": "3d2b4e77b84e0db5188b7387714f3e8d3501b3b60722637d4929da32cd2431a6",
       "installed_at": "2026-12-17",
       "license": "MIT",
       "license_source": "repo LICENSE",
@@ -317,7 +337,7 @@
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "edb5c3277eb92d48139c7bb8aa85ff2fbeda29a25b1aef140385969501cb2b55",
+      "content_hash": "702847974329788890e0da86fe4fdad19fb838bd18f498dce9f0abd20ad1c432",
       "installed_at": "2026-12-17",
       "license": "MIT",
       "license_source": "repo LICENSE",
@@ -345,7 +365,7 @@
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "e45d97b6b70b3b9266e517585e01133b9103ab05d6cfacad12e7e2bbd3b1608b",
+      "content_hash": "ee59e8afeffe3af2fdce414ac6753a9530e221a226af5473223bf5a4233bbf2e",
       "installed_at": "2026-12-17",
       "license": "MIT",
       "license_source": "repo LICENSE",
@@ -450,7 +470,7 @@
         "ai-ml"
       ],
       "categories_auto": false,
-      "content_hash": "ae93c2d8008870a14be9e1990261ebf7fd2d9eef54cb647ddcc8fde015306edf",
+      "content_hash": "ccfd615d1e9c86a1b2a7b76b9f2ba3cfa92c0730d94c71a99d070a5148ae771d",
       "version": "1.0.0",
       "version_source": "frontmatter"
     },
@@ -460,7 +480,7 @@
         "testing"
       ],
       "categories_auto": false,
-      "content_hash": "c329d31a24ffd88daf1e9d01e01d6c81d1b9be7a03ad865fd3580a8e4ae83a46",
+      "content_hash": "709cb520cc494cd7779b3c595a95143f49099fe636f98d1f93cd70403b383279",
       "version": "1.0.0",
       "version_source": "frontmatter"
     },
@@ -485,7 +505,7 @@
         "testing"
       ],
       "categories_auto": false,
-      "content_hash": "c9691542150ddee35427c7f8e2c8eabe65f1c6b452cb2d5462f17f0bd1fd5a2b",
+      "content_hash": "dff8077b2f025d2749485e9f155b664be6505b808732b27a77f7c31f98938c1f",
       "installed_at": "2026-12-17",
       "license": "CC-BY-SA-4.0",
       "license_source": "repo LICENSE",
@@ -513,7 +533,7 @@
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "86734fd98b00f4aaa6eafb7f6aa292cccc7dce9dcf4a797b2ec5cefce167db5d",
+      "content_hash": "9e053cf3d68cc93db537f70a69f596a57c34d06015230f34ed324763bb63d567",
       "installed_at": "2026-12-17",
       "license": "MIT",
       "license_source": "repo LICENSE",
@@ -625,7 +645,7 @@
         "core-orchestration"
       ],
       "categories_auto": false,
-      "content_hash": "0beb7471a595ddd72c917f81361c8f9472f6758578b25655f2c7becb95494468",
+      "content_hash": "5b3cc4490161712dd26df4cd28bcc175d2cdb954e15c540ba8774906a0eb6eda",
       "tags": []
     },
     "git-workflow-and-versioning": {
@@ -633,7 +653,7 @@
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "00cc8b12bf4c733bdb238861d03edaebd7bd83b78b28008eeabcbd2a030beda1",
+      "content_hash": "2201603795d20bcbb9fee7cb8af3821e86ab1ee4613f99b6e521e00418797ae4",
       "installed_at": "2026-12-17",
       "license": "MIT",
       "license_source": "repo LICENSE",
@@ -880,13 +900,22 @@
         "type": "git"
       }
     },
+    "ida-reverse": {
+      "categories": [
+        "security"
+      ],
+      "categories_auto": false,
+      "content_hash": "f756ba8d42882d26e3d0439cf869b097ceeed7d37c4b37369bb7a3595eccc489",
+      "license": "GPL-3.0",
+      "license_source": "frontmatter"
+    },
     "install-skill-dependency": {
       "categories": [
         "debugging",
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "149fb8a06279be5331e67af46d3f9b40529c987403ac31752019e9df7616c649",
+      "content_hash": "5b10470e702aac4e64d15281e86108235ac9f17ff6312d001ab167e1ad38e339",
       "version": "1.0.0",
       "version_source": "frontmatter"
     },
@@ -965,7 +994,7 @@
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "1eef5d2771a3be62db8f72c0bf135210938f06f29497d3ffd544b3eaa10d463e",
+      "content_hash": "8a7e01d8cc3afa1095c89d79d14d6c1a0af981fd2c9e594dd4b1cbcaa9894105",
       "installed_at": "2026-12-17",
       "license": "Apache-2.0",
       "license_source": "per-skill LICENSE.txt",
@@ -1049,6 +1078,8 @@
       ],
       "categories_auto": false,
       "content_hash": "a162b2e4796ed5e789150a3bf16f6c0bf777f5cd5d1f5db605e5699299acdc82",
+      "license": "MIT",
+      "license_source": "file",
       "version": "0.34.7",
       "version_source": "metadata"
     },
@@ -1069,7 +1100,7 @@
         "core-orchestration"
       ],
       "categories_auto": false,
-      "content_hash": "dbb08e1d8d6563634da67bf018d4d2c416b58a17398833d7655f5b7700dbc2f3",
+      "content_hash": "7be6039f160f8ca5dc48e07fae9036fb1bf82bf96cbdf19c40bb1733177f292f",
       "tags": []
     },
     "orca-computer-use": {
@@ -1085,7 +1116,7 @@
         "core-orchestration"
       ],
       "categories_auto": false,
-      "content_hash": "38abdf9f6a5e648e15bbe069f57dc7e2c532fe37a3e045fd435301464e7bd23f",
+      "content_hash": "dcfc009bebc4853f7aefcbc7295f74cc7ded3fd0ec04e3ef47b97e54510e1452",
       "upstream": {
         "ref": "C:\\Users\\gjh66\\.dsh\\skills\\orca-team-local",
         "type": "local"
@@ -1097,7 +1128,7 @@
         "core-orchestration"
       ],
       "categories_auto": false,
-      "content_hash": "221482154924e7c27f41d4cce577179f8191c0a162a8df9ea7c501bbc481bc31",
+      "content_hash": "dc2686a7308abbf092f063d7e0e0799b58f1b32c0667f2a84208fd1fcb7be1e5",
       "tags": []
     },
     "pdf": {
@@ -1116,7 +1147,7 @@
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "b78d1938e9e5f14d947506dac4e28911ff9a199ac6279aa7ec0d3ac6d1c2f30c",
+      "content_hash": "b27354b5d8578befe45653cd7148459873cda6f70b9a7ca145ff038cff9bcda6",
       "installed_at": "2026-12-17",
       "license": "MIT",
       "license_source": "repo LICENSE",
@@ -1144,7 +1175,7 @@
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "030e35b6853e56638ae44d1a9747ae6eb2125d20c4a080d3a7ec20f51c816494",
+      "content_hash": "3ec6a63398a9920836903f582f4858b2333e28c7d7f5236f4b46e890dfffe9b5",
       "installed_at": "2026-12-17",
       "license": "MIT",
       "license_source": "repo LICENSE",
@@ -1245,7 +1276,7 @@
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "aa2789598b7195727c2a4d278e184ef69b93697f8e5abcb815b322161c7b9a31",
+      "content_hash": "4b699a3eef1ac9b93aba4282c18d0c9759fee6d06f5eb51db2904e0e0ffcd430",
       "installed_at": "2026-12-17",
       "license": "MIT",
       "license_source": "repo LICENSE",
@@ -1282,7 +1313,7 @@
         "project-specific"
       ],
       "categories_auto": false,
-      "content_hash": "069778db117a3da8bc0a5b6ef40f7a3d69d14aa471911e7ef52c22351f289ce7",
+      "content_hash": "f738fcd611343d4ac0d6c06e05821a9639bc07f3e1dbc1fd81098ff9d25fd8e1",
       "depends_on": [],
       "notes": "SAOT 项目专用科研预检技能。scope=project-only，不要全局挂载。",
       "tags": [
@@ -1402,7 +1433,7 @@
         "security"
       ],
       "categories_auto": false,
-      "content_hash": "cdd2941502cba51e5556ca416ce18c8bd89e940459fb1dfeee571eedfc373a25",
+      "content_hash": "e0a957f93ef6e88bcdbfd2a73978c2fa052b6a6b6253d127196994a1e69de36b",
       "installed_at": "2026-12-17",
       "license": "MIT",
       "license_source": "repo LICENSE",
@@ -1430,7 +1461,7 @@
         "security"
       ],
       "categories_auto": false,
-      "content_hash": "e34264b1ef2fb1fd598bde98f9f523afbced6d3bb463c8f3f4bb971d9e350711",
+      "content_hash": "a6a62c5024bd00064d3e65bde352ed12a997d7decac55d46305cd51208e990a3",
       "installed_at": "2026-12-17",
       "license": "Apache-2.0",
       "license_source": "per-skill LICENSE.txt",
@@ -1501,7 +1532,7 @@
         "security"
       ],
       "categories_auto": false,
-      "content_hash": "3602781e34b6fd6f70e209fbcb469c2356a7aa7edf97766c04bb033d7c90a1a5",
+      "content_hash": "a9e9dae8f302cc302f7ad0ea19fe4f2a1f6aae476730ed93bcba3b5797aa340c",
       "installed_at": "2026-12-17",
       "license": "CC-BY-SA-4.0",
       "license_source": "repo LICENSE",
@@ -1523,13 +1554,23 @@
         "type": "git"
       }
     },
+    "softseep": {
+      "categories": [
+        "core-orchestration",
+        "security"
+      ],
+      "categories_auto": false,
+      "content_hash": "3d630b881a697dbc9a9c3c311fcab70f2e2c6fb502becdeb47684319ae86adc5",
+      "license": "MIT",
+      "license_source": "frontmatter"
+    },
     "spec-driven-development": {
       "categories": [
         "architecture",
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "08570ea81548e8b098b2b68086016f1bfe05a3d6c684e4e0c941f44160abd113",
+      "content_hash": "d79aa1412c7a75a2f90d582cd362024b12f7a9805ae721db22962bf763a5b799",
       "installed_at": "2026-12-17",
       "license": "MIT",
       "license_source": "repo LICENSE",
@@ -1619,7 +1660,7 @@
         "security"
       ],
       "categories_auto": false,
-      "content_hash": "1976721ca9d52033cc38e7cd0d842da659a516187fbf55eb5b33f08474bd1189",
+      "content_hash": "19d8ffa018b37c0d422e4b5c248c4380db06257469a1b71ca5c4f49ef3a38f33",
       "installed_at": "2026-12-17",
       "license": "CC-BY-SA-4.0",
       "license_source": "repo LICENSE",
@@ -1674,7 +1715,7 @@
         "testing"
       ],
       "categories_auto": false,
-      "content_hash": "9b1091e90617a7b95d52b711509ee194ff1db7161af1b5df14797e2ed0a4983e",
+      "content_hash": "9665dcf5c6c2c8f822a28474df8d58137be0c03e4438f4ad10cba20ff07aa130",
       "installed_at": "2026-12-17",
       "license": "MIT",
       "license_source": "repo LICENSE",
@@ -2131,7 +2172,7 @@
         "testing"
       ],
       "categories_auto": false,
-      "content_hash": "c6222f5e7afc9371102d7f4064c94d416bb12eec22fe3c06d36ce3e5baf25acf",
+      "content_hash": "2a3c15b1531e12c287f27fb06f4f4f2c12c2c2da4db1b91aff2ee94ae6ad55e7",
       "installed_at": "2026-12-17",
       "license": "MIT",
       "license_source": "repo LICENSE",
@@ -2175,7 +2216,7 @@
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "2ae781257f0776dfd3e9422ffb34d7357198a7a4c5fdf7768c915309b4634806",
+      "content_hash": "d7f88e6f357c8f14f4110f5baec41b2ac79277f60d441675e1e7990f9b9d0690",
       "license": "MIT",
       "license_source": "frontmatter",
       "upstream": {
@@ -2202,8 +2243,15 @@
       "license_source": "frontmatter",
       "version": "1.0.1",
       "version_source": "frontmatter"
+    },
+    "zerox-core": {
+      "categories": [
+        "core-orchestration"
+      ],
+      "categories_auto": false,
+      "content_hash": "33e3480b716aff6e84c13d3e9e609121dd0dba0a32d244d21ea6181a6b2921bf"
     }
   },
-  "updated": "2026-12-21 22:07:30",
+  "updated": "2026-12-22 18:42:03",
   "version": 1
 }

@@ -30,3 +30,9 @@ venv/
 *.bak
 *.bak-*
 ui/*.bak
+
+# 误克隆进仓库根目录的第三方项目（自带 .git，不纳入本仓库）
+flstudio-mcp/
+
+# 误克隆进仓库根目录的第三方项目（自带 .git，不纳入本仓库）
+flstudio-mcp/

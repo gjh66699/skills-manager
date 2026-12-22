@@ -207,6 +207,12 @@ _CATEGORY_OVERRIDES = {
     "xlsx":                   ["software-engineering"],
     "pdf":                    ["software-engineering"],
     "ppt-master":             ["software-engineering"],
+    # 2026-12-22 从 workbuddy 收编的逆向工程技能
+    "apkseep":                ["security"],
+    "client-license-validation-bypass": ["security"],
+    "ida-reverse":            ["security"],
+    "softseep":               ["core-orchestration", "security"],
+    "zerox-core":             ["core-orchestration"],
 }
 
 # 搜索用的中英同义词扩展。
@@ -2205,54 +2211,39 @@ def check_upstream_updates(name: str = "", timeout: float = 8.0) -> dict:
 
 # ---------------------------------------------------------------- 元数据补全
 
-# 旧第三方桌面版 Skills Manager 的安装记录库（skills-manager.db）。
-# 2026-12-19 桌面版已卸载、该文件已不存在：这里保留「存在则只读交叉核对」的可选兼容，
-# 文件不存在时 _install_records() 返回 {}，不影响任何功能；本模块绝不写入。
-_INSTALL_DB = hub.central_skills_dir().parent / "skills-manager.db"
-
-
-def install_db_status() -> dict:
-    """旧桌面版安装库的可选兼容状态（供诊断/文档说明）。"""
-    return {"path": str(_INSTALL_DB), "present": _INSTALL_DB.is_file(),
-            "note": "旧第三方桌面版已卸载；不存在时安装记录交叉核对跳过，其余功能不受影响"}
-
-
-def _install_records() -> dict:
-    """从安装记录库只读提取 {技能名: {source_type, source_ref, revision, hash}}。
-
-    该库由桌面 Skills Manager 维护，本模块不写。库不存在或读失败时返回空。
-    """
-    if not _INSTALL_DB.is_file():
-        return {}
-    import sqlite3
-    out = {}
+def _license_from_file(d: Path) -> str | None:
+    """从技能目录内的 LICENSE / COPYING 原文识别许可证类型（只认明确的抬头，不猜）。"""
+    if d is None or not d.is_dir():
+        return None
+    cands = []
     try:
-        con = sqlite3.connect(f"file:{_INSTALL_DB}?mode=ro", uri=True)
-        con.row_factory = sqlite3.Row
+        for f in sorted(d.iterdir()):
+            if f.is_file() and f.name.upper().startswith(("LICENSE", "LICENCE", "COPYING")):
+                cands.append(f)
+    except OSError:
+        return None
+    for f in cands:
         try:
-            rows = con.execute(
-                "select name, source_type, source_ref, source_ref_resolved, source_subpath,"
-                " source_branch, source_revision, remote_revision, content_hash, central_path"
-                " from skills").fetchall()
-        finally:
-            con.close()
-    except Exception:
-        return {}
-    for r in rows:
-        nm = (r["name"] or "").strip()
-        if not nm:
+            head = f.read_text(encoding="utf-8", errors="replace")[:4000].lower()
+        except OSError:
             continue
-        out[nm] = {
-            "source_type": r["source_type"],
-            "source_ref": r["source_ref"],
-            "source_ref_resolved": r["source_ref_resolved"],
-            "source_subpath": r["source_subpath"],
-            "source_branch": r["source_branch"],
-            "source_revision": r["source_revision"],
-            "remote_revision": r["remote_revision"],
-            "content_hash": r["content_hash"],
-        }
-    return out
+        if "mit license" in head or "permission is hereby granted, free of charge" in head:
+            return "MIT"
+        if "apache license" in head and "version 2.0" in head:
+            return "Apache-2.0"
+        if "gnu general public license" in head:
+            return "GPL-3.0" if "version 3" in head else "GPL"
+        if "bsd 3-clause" in head or "neither the name of" in head:
+            return "BSD-3-Clause"
+        if "bsd 2-clause" in head:
+            return "BSD-2-Clause"
+        if "mozilla public license" in head:
+            return "MPL-2.0"
+        if "isc license" in head:
+            return "ISC"
+        if "creative commons" in head:
+            return "CC"
+    return None
 
 
 def _dir_content_hash(d: Path) -> str | None:
@@ -2286,16 +2277,14 @@ def backfill_metadata(dry_run: bool = True) -> dict:
     来源优先级（都必须是可复核的记录，不推测）：
       1. SKILL.md frontmatter（version / license / github / homepage / tags）
       2. 技能目录内的 _skillhub_meta.json / _meta.json（安装记录）
-      3. 安装记录库 skills-manager.db（只读交叉核对）
+      3. 技能目录内的 LICENSE / COPYING 原文（许可证类型）
 
     查不到就保持 unknown，绝不编造版本、来源或依赖。
     已有的人工值不会被覆盖。
     """
     data = load()
-    records = _install_records()
     filled: dict[str, dict] = {}
     skipped_unknown: dict[str, list[str]] = {}
-    conflicts: list[dict] = []
 
     for nm in sorted(all_skill_names()):
         m = skill_meta(nm, data)
@@ -2309,31 +2298,22 @@ def backfill_metadata(dry_run: bool = True) -> dict:
             changes["version"] = m["version"]
             changes["version_source"] = m["sources"]["version"]
 
-        # license
+        # license：frontmatter / sidecar 优先，其次目录内 LICENSE 文件（可复核的原文）
         if m["license"] and not e.get("license"):
             changes["license"] = m["license"]
             changes["license_source"] = m["sources"]["license"]
+        elif not e.get("license"):
+            d0 = skill_dir(nm)
+            lf = _license_from_file(d0) if d0 is not None else None
+            if lf:
+                changes["license"] = lf
+                changes["license_source"] = "file"
 
         # upstream：只有能定位到具体来源的 ref 才写
         up = m.get("upstream") or {}
         if up.get("ref") and not e.get("upstream"):
             changes["upstream"] = {"type": up.get("type") or "unknown", "ref": up["ref"]}
             changes["upstream_source"] = m["sources"]["upstream"]
-
-        # 安装记录交叉核对
-        rec = records.get(nm)
-        if rec:
-            if rec.get("source_ref") and not (e.get("upstream") or {}).get("ref"):
-                changes.setdefault("upstream", {
-                    "type": rec.get("source_type") or "unknown",
-                    "ref": rec.get("source_ref_resolved") or rec.get("source_ref"),
-                })
-                changes["upstream_source"] = "install-db"
-            if rec.get("source_revision") and not e.get("source_revision"):
-                changes["source_revision"] = rec["source_revision"]
-            # 版本冲突：frontmatter 与安装记录不一致，如实记录，不擅自选一个
-            if rec.get("source_revision") and m["version"]:
-                pass  # source_revision 是 commit，不是版本号，不做比对
 
         # content hash：让「版本是否一致」变成可验证的事
         d = skill_dir(nm)
@@ -2347,23 +2327,6 @@ def backfill_metadata(dry_run: bool = True) -> dict:
         unknown = [k for k, v in m["sources"].items() if v == "unknown"]
         if unknown:
             skipped_unknown[nm] = unknown
-
-    # 安装记录里的 content_hash 只作为参考值记录，**不做一致性判定**：
-    # 实测该库的哈希算法无法用「SKILL.md 原始字节 / 去空白 / 统一换行 / 整目录」
-    # 任何一种口径复现，口径不同的情况下比对只会产生误报。
-    # 我们的 content_hash 用自己的口径，只用于前后对比「这个目录变没变」。
-    for nm, rec in records.items():
-        if not rec.get("content_hash"):
-            continue
-        d = skill_dir(nm)
-        if d is None:
-            continue
-        conflicts.append({
-            "skill": nm,
-            "install_record_hash": str(rec["content_hash"])[:16],
-            "our_dir_hash": (_dir_content_hash(d) or "")[:16],
-            "note": "两者哈希口径不同，仅供人工参考，不表示内容不一致",
-        })
 
     if not dry_run and filled:
         with hub.file_lock("catalog"):
@@ -2383,10 +2346,7 @@ def backfill_metadata(dry_run: bool = True) -> dict:
         "filled": filled,
         "filled_count": len(filled),
         "unknown_fields": skipped_unknown,
-        "install_record_hashes": conflicts,
-        "install_records_read": len(records),
-        "note": "只写能验证的字段；查不到的一律保持 unknown。已有值不覆盖。"
-                "install_record_hashes 是另一个程序的哈希口径，仅供人工参考。",
+        "note": "只写能验证的字段；查不到的一律保持 unknown。已有值不覆盖。",
     }
 
 

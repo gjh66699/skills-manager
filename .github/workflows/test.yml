@@ -65,7 +65,7 @@ jobs:
           assert msgs[1]['result']['protocolVersion'] == '2025-06-18'
           assert msgs[1]['result']['serverInfo']['name'] == 'skills-manager'
           tools = msgs[2]['result']['tools']
-          assert len(tools) == 59, len(tools)
+          assert len(tools) == 61, len(tools)
           overview = json.loads(msgs[3]['result']['content'][0]['text'])
           assert overview.get('中心库', {}).get('skill 数') == 1, overview
           print('OK: initialize + %d tools + hub_overview' % len(tools))

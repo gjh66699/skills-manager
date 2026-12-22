@@ -972,7 +972,17 @@ input[type=checkbox]:checked{animation:checkPop .24s var(--ease)}
 <div id="boot"><div class="boot-in"><img src="/brand/anim/logo-intro-dark.svg" width="56" height="56" alt="Skills Manager"><div class="boot-t">SKILLS MANAGER</div></div></div>
 <div class="mask" id="mask"><div class="modal" id="modal"></div></div>
 
-<script src="three.min.js"></script>
+<script>
+  // three.js r150+ 起 build/three.min.js 已弃用（r160 移除），改用 ES 模块构建按需加载
+  window.__threeState = 'loading';
+  import('./three.module.min.js').then(m => {
+    window.THREE = m; window.__threeState = 'ready';
+    window.dispatchEvent(new Event('three-ready'));
+  }).catch(err => {
+    window.__threeState = 'failed'; window.__threeError = String(err);
+    window.dispatchEvent(new Event('three-ready'));
+  });
+</script>
 <script>
 let S = null, G = null;
 const $ = s => document.querySelector(s);
@@ -1765,6 +1775,17 @@ function renderGalaxy(items){
       <div class="galaxy-help">拖动旋转 · 滚轮缩放 · 搜索命中全部标名，最佳命中飞到屏幕中心（回车切下一个）· 点击星星只聚焦看名字，再点一次看详情</div>
     </div></section>`;
   if (!window.THREE){
+    if (window.__threeState === 'loading'){
+      $('#galaxy-viewport').innerHTML = '<div class="galaxy-fallback">正在加载三维星图…</div>';
+      if (!window.__threeWait){
+        window.__threeWait = true;
+        window.addEventListener('three-ready', () => {
+          window.__threeWait = false;
+          if (skillDisplay === 'galaxy') renderGalaxy(items);
+        }, {once:true});
+      }
+      return;
+    }
     $('#galaxy-viewport').innerHTML = `<div class="galaxy-fallback">${items.map(s =>
       `<button onclick="setSkillDisplay('list')"><strong>${esc(s.name)}</strong><br><span>${esc(s.category)} · 切换到列表管理</span></button>`).join('')}</div>`;
     return;
