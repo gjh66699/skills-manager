@@ -64,7 +64,7 @@
       ]
     }
   },
-  "revision": 78,
+  "revision": 79,
   "skills": {
     "agent-browser": {
       "categories": [
@@ -266,7 +266,7 @@
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "81cbbc0042bf0dfd84cc4227e92a946230bbb04e861cd6a95b77491238beb06b",
+      "content_hash": "6527cbe9e2fb8387fe7126838625a3af7e790be3daf8bcb750e65a1377a6dc7e",
       "version": "1.0.0",
       "version_source": "metadata"
     },
@@ -2251,6 +2251,6 @@
       "content_hash": "33e3480b716aff6e84c13d3e9e609121dd0dba0a32d244d21ea6181a6b2921bf"
     }
   },
-  "updated": "2026-12-22 19:27:06",
+  "updated": "2026-12-22 19:37:02",
   "version": 1
 }
