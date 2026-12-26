@@ -1878,41 +1878,67 @@ const expandedAgents = new Set();
 function destroyGalaxy(){
   if (galaxyRuntime){ galaxyRuntime.dispose(); galaxyRuntime = null; }
 }
+/* 星图停泊缓存：离开星图视图时把 DOM 摘出存放（不销毁 WebGLRenderer 与贴图），切回时直接挂回。
+   关键点：绝不在包含 WebGL canvas 的节点上做 scale / height 动画（会导致 GPU 缓冲每帧重建或重采样）。 */
+let parkedGalaxy = null;   // {section, signature}
+
+function parkGalaxy(){
+  const sec = $('#skills-body') && $('#skills-body').querySelector('.galaxy');
+  if (sec && galaxyRuntime && galaxyRuntime.signature){
+    parkedGalaxy = {section: sec, signature: galaxyRuntime.signature};
+    sec.remove();   // 仅移出 DOM，星图内部 animate 循环检测到 clientWidth=0 会自动空转跳过渲染
+    return true;
+  }
+  return !!parkedGalaxy;   // 已经在缓存池里的星图直接保留，不销毁
+}
+
+function tryRestoreParkedGalaxy(items){
+  const sig = galaxySignature(items);
+  if (parkedGalaxy && galaxyRuntime &&
+      parkedGalaxy.signature === sig && galaxyRuntime.signature === sig){
+    const sec = parkedGalaxy.section;
+    parkedGalaxy = null;
+    $('#skills-body').innerHTML = '';
+    $('#skills-body').appendChild(sec);
+    galaxyRuntime.setQuery($('#q-skill').value || '');
+    if (galaxyRuntime.refit) galaxyRuntime.refit();   // 只 fit 一次
+    return true;
+  }
+  return false;
+}
+
 function animateSkillsSwap(){
   const host = $('#skills-body');
-  const outer = host ? host.parentElement : null;
-  const startH = outer ? outer.offsetHeight : 0;
-  destroyGalaxy();
+  if (!host) return;
+
+  // 按 Agent 看：如果星图还在，先摘入缓存池（不销毁）
+  if (!(skillView === 'skill' && skillDisplay === 'galaxy')){
+    if (host.querySelector('.galaxy')) parkGalaxy();
+    else destroyGalaxy();
+    renderSkills();
+    segSyncPills();
+    // 单一容器 GPU 合成层淡入（只动 opacity + translateY，不触发回流）
+    if (!REDUCED_MOTION()){
+      runAnim(host, [
+        {opacity: 0, transform: 'translateY(8px)'},
+        {opacity: 1, transform: 'translateY(0px)'}
+      ], {duration: 240, easing: EASE_IOS});
+    }
+    return;
+  }
+
+  // 切到星图视图：renderSkills -> renderGalaxy 内部会优先复用缓存池（零重建）
   renderSkills();
   segSyncPills();
-  // 视图切换入场：容器高度平滑过渡 + 内容柔和弹入
-  if (host && !REDUCED_MOTION()){
-    if (skillView === 'agent' || skillDisplay === 'list'){
-      const cards = host.querySelectorAll(skillView === 'agent' ? '.acard' : '.skcard');
-      cards.forEach((el, i) => {
-        runAnim(el, [
-          {opacity: 0, transform: 'translateY(14px) scale(.985)'},
-          {opacity: 1, transform: 'translateY(0px) scale(1)'}
-        ], {duration: 380, easing: EASE_POP, delay: Math.min(i * 14, 160)});
-      });
-    }else{
-      const gx = host.querySelector('.galaxy');
-      if (gx) runAnim(gx, [
-        {opacity: 0, transform: 'scale(.975)'},
-        {opacity: 1, transform: 'scale(1)'}
-      ], {duration: 420, easing: EASE_IOS});
-    }
-  }
-  if (outer && startH){
-    const endH = outer.offsetHeight;
-    if (endH > 0 && Math.abs(endH - startH) > 6){
-      runAnim(outer, [
-        {height: startH + 'px', overflow: 'hidden'},
-        {height: endH + 'px', overflow: 'hidden'}
-      ], {duration: 400, easing: EASE_IOS});
-    }
+
+  // 星图只做纯 opacity 淡入，不动 transform / height
+  const gx = host.querySelector('.galaxy');
+  if (gx && !REDUCED_MOTION()){
+    runAnim(gx, [{opacity: 0}, {opacity: 1}], {duration: 240, easing: EASE_IOS});
   }
 }
+
+
 
 function setSkillView(v){
   if (skillView === v) return;
@@ -1921,7 +1947,6 @@ function setSkillView(v){
   $('#v-agent').classList.toggle('on', v === 'agent');
   $('#skill-display-switch').style.visibility = v === 'skill' ? 'visible' : 'hidden';
   $('#skill-display-switch').style.pointerEvents = v === 'skill' ? '' : 'none';
-  segSyncPills();
   animateSkillsSwap();
 }
 function setSkillDisplay(v){
@@ -1929,7 +1954,6 @@ function setSkillDisplay(v){
   skillDisplay = v;
   $('#d-galaxy').classList.toggle('on', v === 'galaxy');
   $('#d-list').classList.toggle('on', v === 'list');
-  segSyncPills();
   animateSkillsSwap();
 }
 
@@ -2054,10 +2078,15 @@ function galaxyHint(items, info){
 
 function renderGalaxy(items){
   const sig = galaxySignature(items);
+  if (parkedGalaxy){
+    if (tryRestoreParkedGalaxy(items)) return;
+    parkedGalaxy = null;   // 数据签名已变，放弃旧缓存重建
+  }
   if (galaxyRuntime && $('#galaxy-viewport') && galaxyRuntime.signature === sig){
     galaxyRuntime.setQuery($('#q-skill').value || '');
     return;
   }
+  parkedGalaxy = null;
   destroyGalaxy();
   if (!items.length){ $('#skills-body').innerHTML = '<div class="empty">没有技能星</div>'; return; }
   $('#skills-body').innerHTML = `<section class="galaxy">
@@ -2760,7 +2789,7 @@ function initGalaxy(items, signature){
 }
 
 function renderSkills(){
-  if (skillView === 'agent'){ destroyGalaxy(); return renderByAgent(); }
+  if (skillView === 'agent'){ if (!parkGalaxy()) destroyGalaxy(); return renderByAgent(); }
   const q = ($('#q-skill').value || '').trim().toLowerCase();
   const DESC = {};
   (S.central.skills || []).forEach(c => { DESC[c.name] = c.description || ''; });
@@ -2800,7 +2829,7 @@ function renderSkills(){
     return renderGalaxy(items);
   }
   if (q) classes.forEach(c => { c.names = c.names.filter(n => n.toLowerCase().includes(q)); });
-  destroyGalaxy();
+  if (!parkGalaxy()) destroyGalaxy();
 
   let out = '';
   classes.forEach(c => {
