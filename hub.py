@@ -1926,6 +1926,142 @@ def act_skill_set_agent(payload):
     return True, f"{aid}：" + ("，".join(parts) if parts else "没有变化")
 
 
+def act_skill_batch_mount(payload):
+    """批量挂载 / 取消挂载一个 skill 到指定的 Agent 集合（绝不删除中心库源文件）。
+
+    payload:
+      name: skill 名（中心库中的名字；取消挂载时也允许清理指向该名的死链）
+      mount: True 挂载 / False 取消挂载
+      agent_ids: 目标 Agent id 列表；
+                 特殊值 "enabled" 表示全部启用 Agent；"all" 表示全部有 skills 目录的 Agent；
+                 缺省或未传时：挂载默认 "enabled"，取消默认全部有挂载的 Agent。
+    """
+    import mount_strategies as _ms
+    name = str((payload or {}).get("name") or "").strip()
+    mount_flag = (payload or {}).get("mount")
+    if not name or "/" in name or "\\" in name:
+        return False, "skill 名字不合法"
+    if not isinstance(mount_flag, bool):
+        return False, "mount 参数必须是 true 或 false"
+    cen = central_skills_dir()
+    cen_dir = cen / name
+    if mount_flag and not cen_dir.is_dir():
+        return False, f"中心库没有 {name}，无法挂载（取消挂载只是摘链接，不会动中心库文件）"
+
+    target_spec = (payload or {}).get("agent_ids")
+    agents_all = [a for a in discover_agents() if a.get("skills_dir")]
+    acfg = load_agents_cfg()
+    if target_spec == "enabled" or (target_spec is None and mount_flag):
+        targets = [a for a in agents_all if is_enabled(a["id"], acfg)]
+    elif target_spec == "all" or target_spec is None:
+        targets = agents_all
+    elif isinstance(target_spec, list):
+        idset = {str(x) for x in target_spec}
+        targets = [a for a in agents_all if a["id"] in idset]
+    else:
+        return False, "agent_ids 格式不对"
+
+    changed, skipped, kept_copy, failed = [], [], [], []
+
+    for a in targets:
+        aid = a["id"]
+        sd = Path(a["skills_dir"])
+        try:
+            whole = _is_whole_linked(sd)
+        except Exception:
+            whole = False
+        if whole:
+            # 整目录直连中心库：走原生过滤，不动物理目录
+            d = _ms.dialect_for(a)
+            if not d:
+                skipped.append(f"{aid}(整目录无过滤)")
+                continue
+            cen_names = sorted(c["name"] for c in list_central()[0])
+            fs = _ms.read_filter_state(a)
+            eff = set(cen_names)
+            if fs.get("include_only"):
+                eff &= set(fs["include_only"])
+            if fs.get("exclude"):
+                eff -= set(fs["exclude"])
+            if mount_flag and name in eff:
+                skipped.append(f"{aid}(已挂载)")
+                continue
+            if not mount_flag and name not in eff:
+                skipped.append(f"{aid}(未生效)")
+                continue
+            new_eff = (eff | {name}) if mount_flag else (eff - {name})
+            want_list = sorted(new_eff & set(cen_names))
+            op = (_ms._filter_plan_antigravity(a, want_list, cen_names) if d == "antigravity_manifest"
+                  else _ms._filter_plan_deny(a, want_list, cen_names))
+            r = _ms.apply_plan(a, {"agent": aid, "ops": [op], "requires_confirm": False},
+                               dry_run=False, confirm=True)
+            if r.get("ok"):
+                changed.append(aid)
+            else:
+                failed.append(f"{aid}(原生过滤写入失败)")
+            continue
+
+        dest = sd / name
+        kind, tgt = link_kind(dest)
+        need_copy = aid in COPY_MOUNT_AGENTS
+        if mount_flag:
+            if kind in ("junction", "symlink") and tgt:
+                try:
+                    if Path(os.path.realpath(str(dest))).resolve() == cen_dir.resolve():
+                        skipped.append(f"{aid}(已挂载)")
+                        continue
+                except Exception:
+                    pass
+            if kind == "copy":
+                # 本地已有同名实体目录：绝不覆盖，保留并提示
+                kept_copy.append(aid)
+                continue
+            try:
+                if os.path.lexists(str(dest)) or dest.is_symlink():
+                    safe_remove_link(dest)
+                if need_copy:
+                    make_copy(cen_dir, dest)
+                else:
+                    make_junction(dest, cen_dir)
+                changed.append(aid)
+            except Exception as e:
+                failed.append(f"{aid}({e})")
+        else:
+            if kind in ("junction", "symlink", "broken"):
+                # 只删指向中心库的链接或同名链接（防误删用户自定义链接到外部目录的情况：确认 realpath 或名字匹配）
+                is_ours = True
+                try:
+                    if tgt and Path(os.path.realpath(str(dest))).resolve() != cen_dir.resolve():
+                        is_ours = (kind == "broken")  # 死链允许顺手清掉
+                except Exception:
+                    pass
+                if not is_ours:
+                    skipped.append(f"{aid}(外链保留)")
+                    continue
+                if safe_remove_link(dest):
+                    changed.append(aid)
+                else:
+                    failed.append(f"{aid}(删链接失败)")
+            elif kind == "copy":
+                # 实体目录：绝不直接删除，保护用户数据
+                kept_copy.append(aid)
+            else:
+                skipped.append(f"{aid}(未挂载)")
+
+    log(f"skill_batch_mount {name} mount={mount_flag}: changed={len(changed)} skip={len(skipped)} copy={len(kept_copy)} fail={len(failed)}")
+    parts = [f"{'已挂载' if mount_flag else '已取消挂载'} {len(changed)} 个 Agent"]
+    if skipped:
+        parts.append(f"{len(skipped)} 个无需变动")
+    if kept_copy:
+        parts.append(f"{len(kept_copy)} 个为本地实体目录已保留未动（{kept_copy[0]} 等）")
+    if failed:
+        parts.append(f"{len(failed)} 个失败（{failed[0]}）")
+    ok = len(failed) == 0
+    msg = f"{name}：" + "，".join(parts)
+    # 结构化结果塞进第三返回值？保持 (bool, str) 契约兼容，同时提供详情查询由前端刷新 state
+    return ok, msg
+
+
 def act_skill_remove(payload):
     """从中心库移除一个 skill：移到回收区（同盘瞬时），并清理所有 agent 的挂载链接。
        不直接删除，留后悔药。"""
@@ -2284,7 +2420,7 @@ def auto_backup(reason="", paths=None):
 WRITE_ACTIONS = {
     "skill_link", "skill_link_agent", "skill_unlink", "skill_mount",
     "skill_adopt", "skill_adopt_agent", "skill_purge_broken",
-    "skill_import", "skill_remove", "skill_set_agent", "skill_distribute",
+    "skill_import", "skill_remove", "skill_set_agent", "skill_batch_mount", "skill_distribute",
     "agent_cleanup",
     # 挂载策略 / 全局分层（默认 dry-run，写盘需 confirm=true）
     "apply_profile", "sync_global_core", "export_project_config",
@@ -2409,6 +2545,7 @@ ACTIONS = {
     "skill_import": act_skill_import,
     "skill_remove": act_skill_remove,
     "skill_set_agent": act_skill_set_agent,
+    "skill_batch_mount": act_skill_batch_mount,
     "skill_distribute": act_skill_distribute,
     "restore_backup": act_restore_backup,
     "set_agents": act_set_agents,

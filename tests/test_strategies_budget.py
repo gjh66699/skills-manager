@@ -274,6 +274,82 @@ class TestAntigravityManifest(_Base):
         self.assertEqual(op["after"]["exclude"], ["skill-b"])
 
 
+class TestBatchMount(_Base):
+    """批量挂载 / 取消挂载：只动链接或原生过滤，绝不删中心库与实体目录。"""
+
+    def _setup_agents(self):
+        for n in ("alpha", "beta"):
+            _mk_skill(self.central, n)
+        a1 = self.agent(aid="agent-one")
+        a2 = self.agent(aid="agent-two")
+        root_c = self.tmp / "ag" / "antigravity-root"
+        root_c.mkdir(parents=True, exist_ok=True)
+        mp = ms.manifest_path({"id": "antigravity", "root": str(root_c / "antigravity")})
+        mp.parent.mkdir(parents=True, exist_ok=True)
+        sd_w = self.tmp / "ag" / "skills"
+        hub.make_junction(sd_w, self.central)
+        ag_ant = {"id": "antigravity", "label": "Antigravity", "root": str(root_c / "antigravity"),
+                  "skills_dir": str(sd_w), "mcp_files": [], "plugins_dir": None,
+                  "aux_skill_dirs": [], "skill_configs": [], "shared_skill_dirs": []}
+        # antigravity 的 manifest_path 是 root.parent / config / skills.json
+        ag_ant["root"] = str(self.tmp / "ag" / "antigravity")
+        mp = ms.manifest_path(ag_ant)
+        mp.parent.mkdir(parents=True, exist_ok=True)
+        mp.write_text(json.dumps({"entries": [{"path": str(self.central), "include_only": ["beta"]}]}), encoding="utf-8")
+        ags = [a1, a2, ag_ant]
+        hub.discover_agents = lambda: ags
+        hub.load_agents_cfg = lambda: {"enabled": ["agent-one", "antigravity"]}
+        return a1, a2, ag_ant
+
+    def test_mount_to_enabled_only_and_skip_existing(self):
+        a1, a2, ag = self._setup_agents()
+        hub.make_junction(Path(a1["skills_dir"]) / "alpha", self.central / "alpha")
+        ok, msg = hub.act_skill_batch_mount({"name": "alpha", "mount": True, "agent_ids": "enabled"})
+        self.assertTrue(ok, msg)
+        # agent-one 本来就有 alpha → 跳过；antigravity 生效集合加上 alpha
+        self.assertTrue(os_lexists(Path(a1["skills_dir"]) / "alpha"))
+        fs = ms.read_filter_state(ag)
+        self.assertEqual(fs["include_only"], ["alpha", "beta"])
+        # 未启用的 agent-two 不被挂载
+        self.assertFalse(os_lexists(Path(a2["skills_dir"]) / "alpha"))
+        # 中心库不动
+        self.assertTrue((self.central / "alpha" / "SKILL.md").is_file())
+
+    def test_unmount_specific_agents_keeps_central_and_copies(self):
+        a1, a2, ag = self._setup_agents()
+        hub.make_junction(Path(a1["skills_dir"]) / "alpha", self.central / "alpha")
+        hub.make_junction(Path(a2["skills_dir"]) / "alpha", self.central / "alpha")
+        # agent-two 额外放一个本地实体目录 gamma
+        (Path(a2["skills_dir"]) / "gamma").mkdir()
+        (Path(a2["skills_dir"]) / "gamma" / "SKILL.md").write_text("---\nname: gamma\n---\n", encoding="utf-8")
+
+        # 只对 agent-one 取消挂载
+        ok, msg = hub.act_skill_batch_mount({"name": "alpha", "mount": False, "agent_ids": ["agent-one"]})
+        self.assertTrue(ok, msg)
+        self.assertFalse(os_lexists(Path(a1["skills_dir"]) / "alpha"))
+        self.assertTrue(os_lexists(Path(a2["skills_dir"]) / "alpha"))  # agent-two 没被动
+        self.assertTrue((self.central / "alpha" / "SKILL.md").is_file())      # 中心库源文件原封不动！
+
+        # 全部取消挂载：agent-one 无、agent-two 摘链接、antigravity 从 include_only 去掉
+        ok2, msg2 = hub.act_skill_batch_mount({"name": "alpha", "mount": False, "agent_ids": "all"})
+        self.assertTrue(ok2, msg2)
+        self.assertFalse(os_lexists(Path(a2["skills_dir"]) / "alpha"))
+        fs = ms.read_filter_state(ag)
+        self.assertNotIn("alpha", fs["include_only"])
+        self.assertIn("beta", fs["include_only"])
+        self.assertTrue((self.central / "alpha" / "SKILL.md").is_file())
+
+    def test_unmount_never_deletes_local_entity_dir(self):
+        a1, a2, ag = self._setup_agents()
+        custom = Path(a1["skills_dir"]) / "alpha"
+        custom.mkdir(parents=True, exist_ok=True)
+        (custom / "SKILL.md").write_text("---\nname: alpha\n---\nmy local copy\n", encoding="utf-8")
+        ok, msg = hub.act_skill_batch_mount({"name": "alpha", "mount": False, "agent_ids": ["agent-one"]})
+        self.assertIn("实体目录", msg)
+        self.assertTrue((custom / "SKILL.md").is_file())   # 实体副本完好无损
+        self.assertTrue((self.central / "alpha").is_dir())
+
+
 class TestWholeLinkSetAgent(_Base):
     """整目录直连中心库的 Agent（Antigravity / Claude）：通过原生过滤逐个调整，不动中心库。"""
 

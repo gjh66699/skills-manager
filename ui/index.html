@@ -531,6 +531,18 @@ button.sm{padding:0 8px;font-size:11px;height:24px;border-radius:6px}
   transition:opacity .2s var(--ease-io),visibility 0s linear .2s;
 }
 .mask.on{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .2s var(--ease-io),visibility 0s}
+.modal.wide{max-width:760px}
+.mt-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.mt-search{width:100%;height:32px;font:inherit;font-size:12.5px;color:var(--ink);background:var(--bg);border:1px solid var(--line2);border-radius:8px;padding:0 11px;margin-bottom:8px}
+.mt-search:focus{outline:none;border-color:rgba(255,255,255,.3)}
+.mt-chips{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.mt-list{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:4px}
+.mt-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer;transition:background .18s ease,opacity .2s ease}
+.mt-row:hover{background:var(--s3)}
+.mt-row.picked{background:rgba(92,200,255,.07)}
+.mt-row .nm{font-size:12.5px;font-weight:550;color:var(--ink);flex-shrink:0}
+.mt-row .st{font-size:11px;color:var(--ink3);margin-left:auto;text-align:right}
+.mt-danger{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11.5px;color:var(--ink3)}
 #boot{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:var(--bg);transition:opacity .35s}
 #boot.off{opacity:0;pointer-events:none}
 .boot-in{text-align:center}
@@ -828,13 +840,13 @@ input[type=checkbox]:checked{animation:checkPop .24s var(--ease)}
   overflow:hidden;
 }
 .skcard .ft{
-  display:flex;align-items:center;gap:6px;margin-top:auto;padding-top:3px;
+  display:flex;align-items:center;gap:6px;margin-top:auto;padding-top:5px;flex-wrap:wrap;
 }
+.skcard .ft .skstat-txt{font-size:11px;color:var(--ink3);margin-right:auto;font-variant-numeric:tabular-nums}
 .skcard .ft .dot{width:5px;height:5px;border-radius:50%;background:var(--ok);opacity:.8;flex-shrink:0}
 .skcard .ft .tx{font-size:10.5px;color:var(--ink4)}
 .skcard .ft .sp{flex:1}
-.skcard .act{opacity:0;transition:opacity var(--dur)}
-.skcard:hover .act{opacity:1}
+.skcard .act{opacity:1;transition:opacity .2s ease,transform .3s var(--ease-spring),background .2s,border-color .2s}
 .skcard.warn .ft .dot{background:var(--warn)}
 .skcard.warn .ft .tx{color:var(--warn)}
 .skcard.err{border-color:rgba(255,107,107,.26)}
@@ -2553,8 +2565,8 @@ function initGalaxy(items, signature){
         <div class="sc-stat"><b>${it.copy + it.broken}</b><span>待处理</span></div></div>
       <div class="sc-agents">${it.ms.map(m => `<span class="sc-agent">${esc(m.agent)} · ${m.kind === 'link' ? '链接' : m.kind === 'copy' ? '副本' : '死链'}</span>`).join('') || '<span class="sc-agent">尚未挂载</span>'}</div>
       <div class="sc-status ${status}">${text}</div>
-      <div class="sc-actions"><button class="sm ghost" onclick="galaxyUnfocus()">取消聚焦</button>
-        ${it.inC ? `<button class="sm ghost" style="color:#ff9aa1" onclick='askRemoveSkill(${JSON.stringify(it.name).replace(/'/g, "&#39;")})'>从中心库移除</button>` : ''}</div>
+      <div class="sc-actions" style="flex-wrap:wrap"><button class="sm ghost" onclick="galaxyUnfocus()">取消聚焦</button>
+        ${it.inC ? `<button class="sm primary" onclick='openMountModal(${JSON.stringify(it.name).replace(/'/g, "&#39;")})'>挂载 / 取消挂载</button>` : ''}</div>
     </div>`;
   }
   function showCard(){
@@ -2866,14 +2878,18 @@ function renderSkills(){
         return `<div class="skcard ${cls}" data-n="${esc(n)}">
           <div class="hd">
             <div class="nm">${nmHtml}</div>
-            <span class="cnt" title="挂载到 ${ms.length} 个 agent">${ms.length}</span>
+            <span class="cnt" id="mcount-${esc(n)}" title="生效挂载到的 Agent 数">${countEffectiveMounts(n)}</span>
           </div>
           <div class="ds" title="${esc(d)}">${d ? esc(d) : '<span style="color:var(--ink4)">无说明</span>'}</div>
           <div class="ft">
-            <span class="dot"></span><span class="tx">${stTx}</span>
-            <span class="sp"></span>
-            ${inC ? `<button class="sm ghost act"
-              onclick='askRemoveSkill(${JSON.stringify(n).replace(/'/g,"&#39;")})'>移除</button>` : ''}
+            <span class="dot"></span>
+            <span class="skstat-txt">${countEffectiveMounts(n)}/${S.stats.agents} 个 Agent</span>
+            ${inC ? `
+              <button class="sm ghost act" title="挂载到所有启用的 Agent（也可在右侧选择指定 Agent）"
+                onclick='mountSkillAllEnabled(${JSON.stringify(n).replace(/'/g,"&#39;")})'>一键挂载</button>
+              <button class="sm primary act" title="选择要取消挂载的 Agent，或一键取消全部挂载"
+                onclick='openMountModal(${JSON.stringify(n).replace(/'/g,"&#39;")})'>取消挂载 / 选 Agent</button>
+            ` : `<button class="sm ghost act" onclick='openMountModal(${JSON.stringify(n).replace(/'/g,"&#39;")})'>查看挂载</button>`}
           </div>
         </div>`;
       }).join('')}
@@ -2882,6 +2898,216 @@ function renderSkills(){
   });
 
   $('#skills-body').innerHTML = out || `<div class="empty">没有匹配的 skill</div>`;
+}
+
+/* ---------------- 单个 skill 的挂载管理（挂载 / 取消挂载 / 按 Agent 选择） ---------------- */
+function countEffectiveMounts(name){
+  if (!S) return 0;
+  return skillAgentStates(name).filter(x => x.mounted).length;
+}
+
+/* 计算某个 skill 在每个 Agent 上的「生效」挂载状态（考虑整目录链接的原生过滤） */
+function skillAgentStates(name){
+  if (!S) return [];
+  return (S.agents || []).map(a => {
+    let mounted = false, mode = '未挂载', kind = '';
+    const fs = a.config_filter || {};
+    if (a.whole_link){
+      let eff;
+      if (Array.isArray(a.effective_names) && (a.effective_names.length || fs.include_only)){
+        eff = a.effective_names;
+      }else if (Array.isArray(a.effective_names) && fs.exclude){
+        eff = (S.central.skills || []).map(c => c.name).filter(n => !fs.exclude.includes(n));
+      }else{
+        eff = (S.central.skills || []).map(c => c.name);
+      }
+      mounted = eff.includes(name);
+      mode = mounted ? '原生过滤生效中' : '原生过滤已隐藏';
+    }else{
+      const m = S.mounts.find(x => x.agent === a.id && x.name === name);
+      if (m){
+        if (m.kind === 'broken'){ mounted = false; mode = '死链（未生效）'; kind = 'broken'; }
+        else if (m.kind === 'copy'){ mounted = true; mode = '本地实体副本'; kind = 'copy'; }
+        else { mounted = true; mode = '链接挂载'; kind = 'link'; }
+      }
+    }
+    return {id: a.id, label: a.label || a.id, enabled: a.enabled, icon: a.icon,
+            mounted, mode, kind, skillsDir: a.skills_dir};
+  });
+}
+
+window.MOUNT_MODAL = null;   // {name, selected:Set, filterText:'', tab:'all', busy:false}
+
+function openMountModal(name){
+  window.MOUNT_MODAL = {
+    name, filterText: '', tab: 'all', busy: false,
+    selected: new Set(skillAgentStates(name).filter(x => x.mounted).map(x => x.id))
+  };
+  renderMountModalShell();
+  renderMountModalList();
+}
+
+function renderMountModalShell(){
+  const m = window.MOUNT_MODAL;
+  if (!m) return;
+  const states = skillAgentStates(m.name);
+  const mountedCnt = states.filter(x => x.mounted).length;
+  openModal(`挂载管理 · ${m.name}`, `
+    <div style="font-size:12.5px;color:var(--ink2);margin-bottom:12px;line-height:1.6">
+      当前 <b style="color:var(--ink)" id="mm-mounted-cnt">${mountedCnt}</b> / ${states.length} 个 Agent 挂载了这个 skill。
+      <b>取消挂载只会断开挂载（摘链接或改原生过滤），不会删除中心库里的 skill 文件</b>，随时可以重新挂载回来。
+    </div>
+    <div class="mt-bar">
+      <button class="sm primary" onclick="mountModalQuickAll(true)">一键全部挂载</button>
+      <button class="sm" onclick="mountModalQuickAll(false)">一键全部取消挂载</button>
+      <button class="sm ghost" onclick="mountModalEnabledOnly()">只挂到启用的 Agent</button>
+    </div>
+    <div class="mt-bar" style="margin-bottom:8px;padding-top:8px;border-top:1px solid var(--line)">
+      <span style="font-size:12px;color:var(--ink3)">按 Agent 精确操作：</span>
+      <button class="sm primary" onclick="mountModalApplySelected(true)">挂载勾选的 Agent</button>
+      <button class="sm" onclick="mountModalApplySelected(false)">取消挂载勾选的 Agent</button>
+    </div>
+    <input class="mt-search" id="mm-search" placeholder="搜索 Agent 名字（如 workbuddy / codex）…" value="${esc(m.filterText)}" oninput="onMountModalSearch(this.value)">
+    <div class="mt-chips">
+      <button class="sm ghost" data-tab="all" onclick="setMountModalTab('all')">全部</button>
+      <button class="sm ghost" data-tab="mounted" onclick="setMountModalTab('mounted')">已挂载</button>
+      <button class="sm ghost" data-tab="unmounted" onclick="setMountModalTab('unmounted')">未挂载</button>
+      <span style="flex:1"></span>
+      <button class="sm ghost" onclick="mountModalSelectScope('mounted')">勾选全部已挂载</button>
+      <button class="sm ghost" onclick="mountModalSelectScope('unmounted')">勾选全部未挂载</button>
+      <button class="sm ghost" onclick="mountModalSelectScope('visible')">勾选当前显示的</button>
+    </div>
+    <div class="mt-list" id="mm-list"></div>
+    <div class="mt-danger">
+      <span>想彻底不要这个 skill？「删除源文件」会把中心库里的源目录移到回收站并清掉所有挂载（取消挂载≠删除源文件）。</span>
+      <button class="sm ghost" style="color:#ff8a8a;flex-shrink:0" onclick="askRemoveSkill(${JSON.stringify(m.name).replace(/'/g, "&#39;")})">删除源文件…</button>
+    </div>`, [
+      {label:'完成', cls:'primary', fn:()=>{ window.MOUNT_MODAL = null; closeModal(); }}
+    ]);
+  $('#modal').classList.add('wide');
+  syncMountModalChips();
+}
+
+function onMountModalSearch(v){
+  if (!window.MOUNT_MODAL) return;
+  window.MOUNT_MODAL.filterText = v;
+  renderMountModalList();
+}
+function setMountModalTab(t){
+  if (!window.MOUNT_MODAL) return;
+  window.MOUNT_MODAL.tab = t;
+  syncMountModalChips();
+  renderMountModalList();
+}
+function syncMountModalChips(){
+  const m = window.MOUNT_MODAL;
+  if (!m) return;
+  document.querySelectorAll('.mt-chips [data-tab]').forEach(b => {
+    b.style.color = b.dataset.tab === m.tab ? '#fff' : '';
+    b.style.background = b.dataset.tab === m.tab ? 'var(--s4)' : '';
+  });
+}
+function mountModalVisibleStates(){
+  const m = window.MOUNT_MODAL;
+  if (!m) return [];
+  const q = m.filterText.trim().toLowerCase();
+  return skillAgentStates(m.name).filter(s => {
+    if (m.tab === 'mounted' && !s.mounted) return false;
+    if (m.tab === 'unmounted' && s.mounted) return false;
+    if (q && !(s.id.toLowerCase().includes(q) || String(s.label).toLowerCase().includes(q))) return false;
+    return true;
+  });
+}
+function renderMountModalList(){
+  const box = document.getElementById('mm-list');
+  const m = window.MOUNT_MODAL;
+  if (!box || !m) return;
+  const vis = mountModalVisibleStates();
+  const prevScroll = box.scrollTop;
+  box.innerHTML = vis.length ? vis.map(s => `
+    <div class="mt-row ${m.selected.has(s.id) ? 'picked' : ''}" onclick="toggleMountModalPick('${esc(s.id)}')">
+      <input type="checkbox" ${m.selected.has(s.id) ? 'checked' : ''} onclick="event.stopPropagation();toggleMountModalPick('${esc(s.id)}')" style="pointer-events:auto">
+      ${agentIcon(s.id, 22, s.icon)}
+      <span class="nm">${esc(s.label)}${s.enabled ? '' : ' <span style="font-size:10px;color:var(--ink4)">(未启用)</span>'}</span>
+      <span class="st"><span class="chip ${s.mounted ? 'ok' : ''}" style="font-size:10.5px;padding:0 6px">${s.mounted ? '已挂载' : '未挂载'}</span> ${esc(s.mode)}</span>
+    </div>`).join('') : '<div class="empty" style="padding:18px">没有匹配的 Agent</div>';
+  box.scrollTop = prevScroll;
+}
+function toggleMountModalPick(id){
+  const m = window.MOUNT_MODAL;
+  if (!m || m.busy) return;
+  if (m.selected.has(id)) m.selected.delete(id); else m.selected.add(id);
+  renderMountModalList();
+}
+function mountModalSelectScope(scope){
+  const m = window.MOUNT_MODAL;
+  if (!m || m.busy) return;
+  let ids = [];
+  if (scope === 'mounted') ids = skillAgentStates(m.name).filter(x => x.mounted).map(x => x.id);
+  else if (scope === 'unmounted') ids = skillAgentStates(m.name).filter(x => !x.mounted).map(x => x.id);
+  else ids = mountModalVisibleStates().map(x => x.id);
+  m.selected = new Set(ids);
+  renderMountModalList();
+}
+
+async function runBatchMount(name, mountFlag, agentIds){
+  if (window.MOUNT_MODAL) window.MOUNT_MODAL.busy = true;
+  try{
+    const r = await fetch('/api/action', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({action:'skill_batch_mount', payload:{name, mount: mountFlag, agent_ids: agentIds}})
+    });
+    const j = await r.json();
+    toast(j.ok ? 'ok' : 'bad', j.msg || (j.ok ? '操作完成' : '操作失败'));
+    // 静默拉最新状态并局部刷新，不闪屏
+    await load(false, {quiet: true});
+    if (window.MOUNT_MODAL){
+      const mm = window.MOUNT_MODAL;
+      renderMountModalList();
+      const cntEl = document.getElementById('mm-mounted-cnt');
+      if (cntEl) cntEl.textContent = skillAgentStates(mm.name).filter(x => x.mounted).length;
+    }
+    refreshSkillCountBadges(name);
+    return j;
+  }catch(e){
+    toast('bad', '请求失败：' + e.message);
+    return {ok: false};
+  }finally{
+    if (window.MOUNT_MODAL) window.MOUNT_MODAL.busy = false;
+  }
+}
+
+function refreshSkillCountBadges(name){
+  const n = countEffectiveMounts(name);
+  const badge = document.getElementById('mcount-' + name);
+  if (badge){
+    badge.textContent = n;
+    runAnim(badge, [{transform:'scale(1.28)', color:'#5fe0a8'}, {transform:'scale(1)', color:''}], {duration: 380, easing: EASE_SPRING});
+  }
+  const statTxt = document.querySelector(`.skcard[data-n="${CSS.escape(name)}"] .skstat-txt`);
+  if (statTxt) statTxt.textContent = `${n}/${S.stats.agents} 个 Agent`;
+}
+
+/* 列表卡片上的「一键挂载」：挂到全部启用的 Agent（或如果已全挂到启用的，补齐剩余全部？保持一致：挂到全部启用 Agent） */
+async function mountSkillAllEnabled(name){
+  toast('ok', `正在给所有启用的 Agent 挂载 ${name}…`);
+  return await runBatchMount(name, true, 'enabled');
+}
+
+async function mountModalQuickAll(mountFlag){
+  if (!window.MOUNT_MODAL) return;
+  return await runBatchMount(window.MOUNT_MODAL.name, mountFlag, 'all');
+}
+async function mountModalEnabledOnly(){
+  if (!window.MOUNT_MODAL) return;
+  return await runBatchMount(window.MOUNT_MODAL.name, true, 'enabled');
+}
+async function mountModalApplySelected(mountFlag){
+  const m = window.MOUNT_MODAL;
+  if (!m || m.busy) return;
+  const ids = [...m.selected];
+  if (!ids.length){ toast('bad', '还没有勾选任何 Agent（点下面的「勾选全部…」快速选）'); return; }
+  return await runBatchMount(m.name, mountFlag, ids);
 }
 
 function askRemoveSkill(name){
@@ -4509,6 +4735,7 @@ async function logicRollback(id){
 
 /* ---------------- ui utils ---------------- */
 function openModal(title, body, buttons){
+  $('#modal').classList.remove('wide');
   $('#modal').innerHTML = `
     <div class="modal-h"><h3>${esc(title)}</h3>
       <button class="ghost sm" onclick="closeModal()">✕</button></div>
@@ -4519,7 +4746,12 @@ function openModal(title, body, buttons){
     el.onclick = buttons[i].fn);
   $('#mask').classList.add('on');
 }
-function closeModal(){ $('#mask').classList.remove('on'); }
+function closeModal(){
+  window.MOUNT_MODAL = null;
+  const modalEl = $('#modal');
+  if (modalEl) modalEl.classList.remove('wide');
+  $('#mask').classList.remove('on');
+}
 $('#mask').addEventListener('click', e => { if (e.target.id === 'mask') closeModal(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 
