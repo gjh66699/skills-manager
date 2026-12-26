@@ -64,7 +64,7 @@
       ]
     }
   },
-  "revision": 89,
+  "revision": 97,
   "skills": {
     "agent-context-protocol": {
       "categories": [
@@ -225,7 +225,7 @@
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "3c8b1afc495bdce0ded08745f953234a15903bb4a7b879f10b7145dabbf3d26b",
+      "content_hash": "d63540201e5c9409ef3d04d25fa72f7ab5c0d376b16f30d3485efca6ba3563e9",
       "version": "1.0.0",
       "version_source": "metadata"
     },
@@ -307,6 +307,27 @@
         "repo": "https://github.com/addyosmani/agent-skills",
         "type": "git"
       }
+    },
+    "codeart2d": {
+      "categories": [
+        "frontend"
+      ],
+      "categories_auto": false,
+      "content_hash": "a181dfafa50c500adf5d2420a912720bde63a3d2aa72569d01a58544bba43781",
+      "notes": "agent-sprite-forge 游戏美术套件：用代码绘制 2D 像素/矢量游戏美术（精灵、道具、UI、图标、特效、角色）。",
+      "tags": [
+        "2d",
+        "game-art",
+        "pixel-art",
+        "procedural",
+        "sprite",
+        "svg",
+        "像素画",
+        "游戏美术",
+        "特效",
+        "矢量",
+        "程序化"
+      ]
     },
     "codebase-design": {
       "categories": [
@@ -617,6 +638,62 @@
       "license_source": "frontmatter",
       "version": "1.0.0",
       "version_source": "metadata"
+    },
+    "generate2dmap": {
+      "categories": [
+        "frontend"
+      ],
+      "categories_auto": false,
+      "content_hash": "83a06ed64b3c2117bf544fcc3bb176c536bc5a5218b9dace6b8273362bece7cb",
+      "notes": "agent-sprite-forge 游戏美术套件：规划与构建 2D 游戏地图/关卡（瓦片图、视差背景、碰撞与可达性校验）。",
+      "tags": [
+        "2d",
+        "game-map",
+        "level-design",
+        "parallax",
+        "tilemap",
+        "top-down",
+        "关卡",
+        "游戏地图",
+        "瓦片图",
+        "视差"
+      ]
+    },
+    "generate2dmedia": {
+      "categories": [
+        "ai-ml"
+      ],
+      "categories_auto": false,
+      "content_hash": "0623ebd985c07bcf39bcd85ba7d605fb24b5cdd262b2fbb5239ad0f406141d21",
+      "notes": "agent-sprite-forge 游戏美术套件：统一媒体路由层（图像/视频生成，按已配置 API Key 或本机 CLI）。",
+      "tags": [
+        "image-generation",
+        "image-to-video",
+        "media",
+        "provider-routing",
+        "video-generation",
+        "图像生成",
+        "媒体路由",
+        "视频生成"
+      ]
+    },
+    "generate2dsprite": {
+      "categories": [
+        "ai-ml"
+      ],
+      "categories_auto": false,
+      "content_hash": "6a65e735e5a7cbb19174096980e11a071b6b342fde974f60c94e4f46dad9ef3a",
+      "notes": "agent-sprite-forge 游戏美术套件：生成游戏就绪的 2D 精灵/角色/道具与序列帧动画。",
+      "tags": [
+        "2d",
+        "animation",
+        "game-art",
+        "image-generation",
+        "sprite-sheet",
+        "序列帧",
+        "游戏美术",
+        "精灵图"
+      ]
     },
     "git-workflow-and-versioning": {
       "categories": [
@@ -1226,6 +1303,26 @@
       },
       "version": "1.4",
       "version_source": "metadata"
+    },
+    "qinghe-design": {
+      "categories": [
+        "frontend"
+      ],
+      "categories_auto": false,
+      "content_hash": "dc3350d104c0a311b7d98ebb7ab91dfa48345709a2c7267d7e08ac7c45508803",
+      "notes": "青禾智慧农业平台的设计与动效风格体系（绿白配色、深林绿 Hero、iOS 层叠动效、磁吸/倾斜/液体按钮等）。",
+      "tags": [
+        "animation",
+        "dashboard",
+        "design-system",
+        "motion",
+        "web-ui",
+        "动效",
+        "大屏",
+        "设计体系",
+        "青禾",
+        "驾驶舱"
+      ]
     },
     "qoderwork-guidance": {
       "categories": [
@@ -2166,6 +2263,24 @@
       "categories_auto": false,
       "content_hash": "8662777261548625f8f9ab81d66fd3da665ec868c3726c5494b4663079360cde"
     },
+    "video2dsprite": {
+      "categories": [
+        "ai-ml"
+      ],
+      "categories_auto": false,
+      "content_hash": "a41ec9b44585c824c0b5cbe550fd085b6b3e5b21ffe6f132a78101983a1334cf",
+      "notes": "agent-sprite-forge 游戏美术套件：从一张主视觉生成整套 2D 角色动画精灵。",
+      "tags": [
+        "animation",
+        "game-art",
+        "image-to-video",
+        "sprite",
+        "video-generation",
+        "动画",
+        "图生视频",
+        "序列帧"
+      ]
+    },
     "vm-error-recovery": {
       "categories": [
         "debugging"
@@ -2216,6 +2331,6 @@
       "content_hash": "c438bafaa031166c0b8adef6cd77da9931693ff9f5164d2cb3578a49433f2116"
     }
   },
-  "updated": "2026-12-26 17:50:30",
+  "updated": "2026-12-27 01:27:50",
   "version": 1
 }
