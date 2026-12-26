@@ -3081,7 +3081,7 @@ function toggleEdit(id){
         {opacity: 1, transform: 'translateY(0px)'}
       ], {duration: 320, easing: EASE_IOS, delay: 50});
     }
-    filterAgentGrid(id);   // 恢复该卡片搜索/只看已选过滤状态
+    filterAgentGrid(id, true);   // 恢复该卡片搜索/只看已选过滤状态（初次展开不叠过滤动画）
   }
 
   // 兄弟卡片平滑让位（FLIP）
@@ -3104,8 +3104,8 @@ function toggleEdit(id){
 window.agentEditorQuery = window.agentEditorQuery || {};
 window.agentOnlySelected = window.agentOnlySelected || {};
 
-/* 展开区实时过滤：零防抖，每输入一个字母立刻同步显隐 */
-function filterAgentGrid(id){
+/* 展开区实时过滤：零防抖，每输入一个字母立刻响应，并带 FLIP 平滑过渡动画 */
+function filterAgentGrid(id, instant){
   const grid = document.getElementById('grid-' + id);
   if (!grid) return;
   const input = document.getElementById('eq-' + id);
@@ -3113,18 +3113,108 @@ function filterAgentGrid(id){
   window.agentEditorQuery[id] = qRaw;
   const tokens = qRaw.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const onlySel = !!window.agentOnlySelected[id];
+  const animate = !instant && !REDUCED_MOTION();
 
+  // 1) 在取消旧动画前先记录当前「视觉位置」（含正在进行的 transform）
+  const prevRects = new Map();
+  if (animate){
+    grid.querySelectorAll('.skitem').forEach(lab => {
+      if (lab.style.display !== 'none') prevRects.set(lab, lab.getBoundingClientRect());
+    });
+  }
+  // 清掉上一帧还没播完的离场副本，避免快速连续敲字时叠一堆幽灵卡片
+  if (grid._ghosts){
+    grid._ghosts.forEach(g => { if (g.parentNode) g.remove(); });
+  }
+  grid._ghosts = new Set();
+
+  const startGridH = grid.offsetHeight;
+
+  // 2) 取消旧的 FLIP / 入场动画，应用新的显隐状态
   let shown = 0;
+  const leavingGhosts = [];
+  const entering = [];
   grid.querySelectorAll('.skitem').forEach(lab => {
+    if (lab._flip){ lab._flip.cancel(); lab._flip = null; }
+    if (lab._enter){ lab._enter.cancel(); lab._enter = null; }
+    const wasVisible = lab.style.display !== 'none';
     const nm = lab.dataset.n || '';
     const cb = lab.querySelector('input[type=checkbox]');
     const matchQ = !tokens.length || tokens.every(tk => nm.includes(tk));
     const matchSel = !onlySel || (cb && cb.checked);
     const vis = matchQ && matchSel;
-    const targetDisplay = vis ? '' : 'none';
-    if (lab.style.display !== targetDisplay) lab.style.display = targetDisplay;  // 只在变化时改样式，零多余回流
     if (vis) shown++;
+
+    if (wasVisible && !vis && animate){
+      leavingGhosts.push({node: lab.cloneNode(true), rect: prevRects.get(lab) || lab.getBoundingClientRect()});
+    }
+    if (!wasVisible && vis) entering.push(lab);
+    lab.style.display = vis ? '' : 'none';
   });
+
+  // 3) 离场项：克隆副本固定原位缩小淡出，原节点隐藏保留给清空搜索时恢复
+  leavingGhosts.forEach(({node, rect}) => {
+    node.style.position = 'fixed';
+    node.style.left = rect.left + 'px';
+    node.style.top = rect.top + 'px';
+    node.style.width = rect.width + 'px';
+    node.style.height = rect.height + 'px';
+    node.style.margin = '0';
+    node.style.pointerEvents = 'none';
+    node.style.zIndex = '30';
+    document.body.appendChild(node);
+    grid._ghosts.add(node);
+    const ga = runAnim(node, [
+      {opacity: 1, transform: 'scale(1)'},
+      {opacity: 0, transform: 'scale(.9)'}
+    ], {duration: 160, easing: 'cubic-bezier(.4,0,1,1)'});
+    cleanupAfter(node, 160, () => {
+      grid._ghosts.delete(node);
+      if (node.parentNode) node.remove();
+    }, ga);
+  });
+
+  // 4) 保留项 FLIP 平滑滑到新位置；新出现项短促淡入
+  if (animate){
+    grid.querySelectorAll('.skitem').forEach(lab => {
+      if (lab.style.display === 'none') return;
+      const first = prevRects.get(lab);
+      if (first){
+        const last = lab.getBoundingClientRect();
+        const dx = first.left - last.left, dy = first.top - last.top;
+        if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5){
+          lab._flip = runAnim(lab, [
+            {transform: `translate(${dx}px, ${dy}px)`},
+            {transform: 'translate(0px, 0px)'}
+          ], {duration: 250, easing: EASE_IOS});
+          const clearFlip = () => { lab._flip = null; };
+          if (lab._flip){ lab._flip.onfinish = clearFlip; lab._flip.oncancel = clearFlip; }
+        }
+      }
+    });
+    entering.forEach((lab, i) => {
+      lab._enter = runAnim(lab, [
+        {opacity: 0, transform: 'translateY(4px) scale(.96)'},
+        {opacity: 1, transform: 'translateY(0px) scale(1)'}
+      ], {duration: 210, easing: EASE_POP, delay: Math.min(i * 8, 48)});
+    });
+  }
+
+  // 5) 勾选框网格自身高度平滑伸缩（只变容器底部高度，不影响内部相对坐标）
+  if (animate && startGridH){
+    const endGridH = grid.offsetHeight;
+    if (Math.abs(endGridH - startGridH) > 8){
+      if (grid._hAnim) grid._hAnim.cancel();
+      grid._hAnim = runAnim(grid, [
+        {height: startGridH + 'px', overflow: 'hidden'},
+        {height: endGridH + 'px', overflow: 'hidden'}
+      ], {duration: 250, easing: EASE_IOS});
+      cleanupAfter(grid, 250, () => {
+        grid.style.height = ''; grid.style.overflow = '';
+        grid._hAnim = null;
+      }, grid._hAnim);
+    }
+  }
 
   const emptyEl = document.getElementById('empty-' + id);
   if (emptyEl){
