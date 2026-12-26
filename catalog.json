@@ -64,7 +64,7 @@
       ]
     }
   },
-  "revision": 85,
+  "revision": 88,
   "skills": {
     "agent-browser": {
       "categories": [
@@ -265,7 +265,7 @@
         "software-engineering"
       ],
       "categories_auto": false,
-      "content_hash": "98a6ceb3fd7865dc276a68a97479d73f732825b6eea1af16f3b5b4ddd9c943b4",
+      "content_hash": "3c8b1afc495bdce0ded08745f953234a15903bb4a7b879f10b7145dabbf3d26b",
       "version": "1.0.0",
       "version_source": "metadata"
     },
@@ -656,6 +656,17 @@
         "type": "git"
       },
       "upstream_source": "magpie-library.json"
+    },
+    "gemini-frontend-design": {
+      "categories": [
+        "frontend"
+      ],
+      "categories_auto": false,
+      "content_hash": "bf8276feae59a01fc1deb54835e0bcd39c1c50e0355d2f9fbe767ad7ff089e4e",
+      "license": "Apache-2.0",
+      "license_source": "frontmatter",
+      "version": "1.0.0",
+      "version_source": "metadata"
     },
     "git-workflow-and-versioning": {
       "categories": [
@@ -2264,6 +2275,6 @@
       "content_hash": "c438bafaa031166c0b8adef6cd77da9931693ff9f5164d2cb3578a49433f2116"
     }
   },
-  "updated": "2026-12-26 15:08:05",
+  "updated": "2026-12-26 15:18:23",
   "version": 1
 }

@@ -2271,7 +2271,8 @@ def _version_from_manifest(d: Path) -> str | None:
     return None
 
 
-HASH_IGNORED_FILES = (".magpie-library",)
+# 外部管理器记账标记 / 运行时凭据缓存：增删或更新不代表技能本身变化
+HASH_IGNORED_FILES = (".magpie-library", "cookies.txt")
 
 
 def _dir_content_hash(d: Path) -> str | None:

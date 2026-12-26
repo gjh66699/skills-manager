@@ -160,6 +160,7 @@ class TestUpdateChecks(unittest.TestCase):
         (d / "ref.md").write_text("v1", encoding="utf-8")
         h0 = catalog._dir_content_hash(d)
         (d / ".magpie-library").write_text("copied by magpie\nhash abc\n", encoding="utf-8")
+        (d / "cookies.txt").write_text("session-cookie", encoding="utf-8")
         self.assertEqual(catalog._dir_content_hash(d), h0)
         self._save({"marker-skill": {"content_hash": h0}})
         self.assertEqual(catalog.check_updates()["summary"],
