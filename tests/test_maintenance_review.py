@@ -154,6 +154,19 @@ class TestUpdateChecks(unittest.TestCase):
         self.assertEqual(catalog.check_updates("alpha")["result"]["status"], "modified")
         self.assertFalse(catalog.check_updates("nope")["ok"])
 
+    def test_content_hash_ignores_manager_markers(self):
+        # 外部工具标记文件（.magpie-library）增删不算技能漂移；真实资源改动仍算漂移
+        d = self._skill("marker-skill")
+        (d / "ref.md").write_text("v1", encoding="utf-8")
+        h0 = catalog._dir_content_hash(d)
+        (d / ".magpie-library").write_text("copied by magpie\nhash abc\n", encoding="utf-8")
+        self.assertEqual(catalog._dir_content_hash(d), h0)
+        self._save({"marker-skill": {"content_hash": h0}})
+        self.assertEqual(catalog.check_updates()["summary"],
+                         {"unchanged": 1, "modified": 0, "unknown": 0})
+        (d / "ref.md").write_text("v2", encoding="utf-8")
+        self.assertEqual(catalog.check_updates()["summary"]["modified"], 1)
+
     def test_local_unknown_without_hash(self):
         self._skill("beta")
         self._save({"beta": {}})

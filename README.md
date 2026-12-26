@@ -206,7 +206,9 @@ python budget.py                        # per-agent resident-context estimate (s
 `apply_profile` / `sync_global_core` / `export_project_config` default to `dry_run=true`;
 real writes require `dry_run=false, confirm=true` and are backed up first.
 `agents.json` can also carry `keep_extra: {"<agent>": ["skill", ...]}` — extra per-agent mounts that a
-baseline sync will keep instead of unlinking.
+baseline sync will keep instead of unlinking. For agents that are intentionally left out of management,
+`unmanaged: {"<agent>": "reason"}` records why (informational only; such agents stay disabled in `enabled`,
+e.g. `stepcode` distributes skills through plugin directories and has no global skills folder).
 
 ## Project skill profiles
 
@@ -451,7 +453,9 @@ python budget.py                        # 全 Agent 原生常驻上下文预算�
 `apply_profile` / `sync_global_core` / `export_project_config` 默认 `dry_run=true`，
 真实写盘需要 `dry_run=false, confirm=true`，写前自动备份到 `backup/<ts>/`。
 `agents.json` 里还可以写 `keep_extra: {"<agent>": ["技能", ...]}`，用于在基线收敛时按 Agent
-额外保留不在基线里的挂载（不会被摘掉）。
+额外保留不在基线里的挂载（不会被摘掉）。对明确不纳管的 Agent 可写
+`unmanaged: {"<agent>": "原因"}` 记录原因（仅备注，不影响功能；该 Agent 保持在 `enabled` 之外）。
+例如 `stepcode` 通过插件目录分发技能、没有全局 skills 目录，因此标记为不纳管。
 
 ### 项目技能配置
 

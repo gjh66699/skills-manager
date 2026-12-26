@@ -2271,8 +2271,15 @@ def _version_from_manifest(d: Path) -> str | None:
     return None
 
 
+HASH_IGNORED_FILES = (".magpie-library",)
+
+
 def _dir_content_hash(d: Path) -> str | None:
-    """技能目录内容哈希：SKILL.md + 资源文件名与大小。用于和安装记录比对。"""
+    """技能目录内容哈希：SKILL.md + 资源文件名与大小。用于和安装记录比对。
+
+    排除 .git / __pycache__ / node_modules 及外部管理器标记文件（如 magpie 的
+    .magpie-library）：这些是工具记账文件，增删不代表技能内容变化。
+    """
     md = hub.find_skill_md(d)
     if md is None:
         return None
@@ -2283,9 +2290,13 @@ def _dir_content_hash(d: Path) -> str | None:
         return None
     try:
         for f in sorted(d.rglob("*")):
-            if not f.is_file() or "__pycache__" in f.parts or "node_modules" in f.parts:
+            if not f.is_file():
                 continue
-            rel = f.relative_to(d).as_posix()
+            rel_p = f.relative_to(d)
+            if ("__pycache__" in rel_p.parts or "node_modules" in rel_p.parts
+                    or ".git" in rel_p.parts or f.name in HASH_IGNORED_FILES):
+                continue
+            rel = rel_p.as_posix()
             h.update(rel.encode("utf-8"))
             try:
                 h.update(str(f.stat().st_size).encode("ascii"))

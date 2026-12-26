@@ -64,7 +64,7 @@
       ]
     }
   },
-  "revision": 84,
+  "revision": 85,
   "skills": {
     "agent-browser": {
       "categories": [
@@ -127,6 +127,8 @@
       ],
       "categories_auto": false,
       "content_hash": "d88a0596ebef9cc77eab3afbc96300fdddb54e25d04d1f002af2e92c76f9efc8",
+      "license": "MIT",
+      "license_source": "github-repo:Panniantong/Agent-Reach",
       "upstream": {
         "ref": "https://github.com/Panniantong/Agent-Reach",
         "type": "git"
@@ -642,8 +644,18 @@
         "core-orchestration"
       ],
       "categories_auto": false,
-      "content_hash": "5b3cc4490161712dd26df4cd28bcc175d2cdb954e15c540ba8774906a0eb6eda",
-      "tags": []
+      "content_hash": "7cb297f7ff228a2f4e85031d79308ec6111bbcf8a17a49f079beeffd69ee5bea",
+      "license": "MIT",
+      "license_source": "github-repo:vercel-labs/skills",
+      "tags": [],
+      "upstream": {
+        "commit": "773fb2c7bbf16781670a3520affc4abd0c6151ae",
+        "path": "skills/find-skills",
+        "ref": "https://github.com/vercel-labs/skills",
+        "repo": "vercel-labs/skills",
+        "type": "git"
+      },
+      "upstream_source": "magpie-library.json"
     },
     "git-workflow-and-versioning": {
       "categories": [
@@ -679,6 +691,8 @@
       ],
       "categories_auto": false,
       "content_hash": "52a8217780fabae215371fca49440fef02de086aa83de6da0e89867ed5f83a15",
+      "license": "MIT",
+      "license_source": "github-repo:mattpocock/skills",
       "tags": [],
       "upstream": {
         "ref": "https://github.com/mattpocock/skills",
@@ -2250,6 +2264,6 @@
       "content_hash": "c438bafaa031166c0b8adef6cd77da9931693ff9f5164d2cb3578a49433f2116"
     }
   },
-  "updated": "2026-12-22 20:12:22",
+  "updated": "2026-12-26 15:08:05",
   "version": 1
 }
