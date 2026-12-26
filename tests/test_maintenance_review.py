@@ -164,7 +164,8 @@ class TestUpdateChecks(unittest.TestCase):
         self._save({"marker-skill": {"content_hash": h0}})
         self.assertEqual(catalog.check_updates()["summary"],
                          {"unchanged": 1, "modified": 0, "unknown": 0})
-        (d / "ref.md").write_text("v2", encoding="utf-8")
+        # content_hash 口径是 SKILL.md 内容 + 资源文件名与大小，改动大小应触发漂移
+        (d / "ref.md").write_text("v2-changed-size", encoding="utf-8")
         self.assertEqual(catalog.check_updates()["summary"]["modified"], 1)
 
     def test_local_unknown_without_hash(self):
