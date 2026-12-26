@@ -772,6 +772,16 @@ pre{
 .skitem input{width:12px;height:12px;accent-color:#fff;flex-shrink:0;cursor:pointer}
 .skitem span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .skitem.on{color:var(--ink)}
+.skedit-bar{display:flex;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.skedit-q{
+  flex:1;min-width:180px;height:28px;font:inherit;font-size:12px;color:var(--ink);
+  background:var(--bg);border:1px solid var(--line2);border-radius:7px;padding:0 10px;
+  transition:border-color .2s ease,box-shadow .2s ease;
+}
+.skedit-q:focus{outline:none;border-color:rgba(255,255,255,.35);box-shadow:0 0 0 3px rgba(255,255,255,.06)}
+.skedit-q::placeholder{color:var(--ink3)}
+.skedit-filter-btn.on{background:var(--s4);color:#fff;border-color:var(--line3)}
+.skitem-empty{padding:14px 10px;font-size:12px;color:var(--ink3);text-align:center;grid-column:1 / -1}
 
 /* motion */
 @keyframes rowIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
@@ -2962,21 +2972,32 @@ function agentCardHtml(a){
     return `<span class="chip ${cls}" style="font-size:10.5px;padding:1px 6px" title="${esc(tip)}">${esc(n)}</span>`;
   };
 
+  const eq = (window.agentEditorQuery && window.agentEditorQuery[a.id]) || '';
+  const onlySel = !!(window.agentOnlySelected && window.agentOnlySelected[a.id]);
   const body = editing ? `
+      <div class="skedit-bar" style="margin-bottom:7px">
+        <input class="skedit-q" id="eq-${esc(a.id)}" type="text" value="${esc(eq)}"
+          placeholder="搜索 skill 名字…（输入即筛选，Esc 清空）"
+          oninput="filterAgentGrid('${esc(a.id)}')"
+          onkeydown="onEditorSearchKey(event,'${esc(a.id)}')">
+        <button class="sm ghost skedit-filter-btn ${onlySel ? 'on' : ''}" id="onlysel-btn-${esc(a.id)}" title="只显示当前已勾选的技能" onclick="toggleOnlySelected('${esc(a.id)}')">只看已选</button>
+      </div>
       <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
-        <button class="sm ghost" onclick="pickAll('${esc(a.id)}',true)">全选</button>
-        <button class="sm ghost" onclick="pickAll('${esc(a.id)}',false)">全不选</button>
-        ${a.whole_link ? `<span style="font-size:11px;color:var(--ink3)">整目录链接不动，用原生过滤控制生效</span>` : ''}
+        <button class="sm ghost" id="pick-btn-${esc(a.id)}" onclick="pickAll('${esc(a.id)}',true)">全选</button>
+        <button class="sm ghost" id="unpick-btn-${esc(a.id)}" onclick="pickAll('${esc(a.id)}',false)">全不选</button>
+        <span style="font-size:11px;color:var(--ink3)" id="flt-tip-${esc(a.id)}"></span>
+        ${a.whole_link ? `<span style="font-size:11px;color:var(--ink3)">整目录链接不动，原生过滤控制生效</span>` : ''}
         <span style="margin-left:auto;font-size:11px;color:var(--ink3)">
           已选 <b style="color:var(--ink)" id="cnt-${esc(a.id)}">${effSet.size}</b> / ${cenNames.length}
         </span>
       </div>
       <div class="skgrid" id="grid-${esc(a.id)}">
-        ${cenNames.map(n => `<label class="skitem ${effSet.has(n) ? 'on' : ''}">
+        ${cenNames.map(n => `<label class="skitem ${effSet.has(n) ? 'on' : ''}" data-n="${esc(n.toLowerCase())}">
           <input type="checkbox" data-n="${esc(n)}" ${effSet.has(n) ? 'checked' : ''}
-            onchange="this.closest('.skitem').classList.toggle('on', this.checked);updateCount('${esc(a.id)}')">
+            onchange="onSkItemChange('${esc(a.id)}', this)">
           <span title="${esc(n)}">${esc(n)}</span>
         </label>`).join('')}
+        <div class="skitem-empty" id="empty-${esc(a.id)}" style="display:none">没有匹配的 skill</div>
       </div>
       <div style="margin-top:9px;display:flex;gap:7px">
         <button class="sm primary" data-save="${esc(a.id)}" onclick="saveAgentSkills('${esc(a.id)}')">保存</button>
@@ -3060,6 +3081,7 @@ function toggleEdit(id){
         {opacity: 1, transform: 'translateY(0px)'}
       ], {duration: 320, easing: EASE_IOS, delay: 50});
     }
+    filterAgentGrid(id);   // 恢复该卡片搜索/只看已选过滤状态
   }
 
   // 兄弟卡片平滑让位（FLIP）
@@ -3079,14 +3101,84 @@ function toggleEdit(id){
   }
 }
 
+window.agentEditorQuery = window.agentEditorQuery || {};
+window.agentOnlySelected = window.agentOnlySelected || {};
+
+/* 展开区实时过滤：零防抖，每输入一个字母立刻同步显隐 */
+function filterAgentGrid(id){
+  const grid = document.getElementById('grid-' + id);
+  if (!grid) return;
+  const input = document.getElementById('eq-' + id);
+  const qRaw = input ? input.value : '';
+  window.agentEditorQuery[id] = qRaw;
+  const tokens = qRaw.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const onlySel = !!window.agentOnlySelected[id];
+
+  let shown = 0;
+  grid.querySelectorAll('.skitem').forEach(lab => {
+    const nm = lab.dataset.n || '';
+    const cb = lab.querySelector('input[type=checkbox]');
+    const matchQ = !tokens.length || tokens.every(tk => nm.includes(tk));
+    const matchSel = !onlySel || (cb && cb.checked);
+    const vis = matchQ && matchSel;
+    const targetDisplay = vis ? '' : 'none';
+    if (lab.style.display !== targetDisplay) lab.style.display = targetDisplay;  // 只在变化时改样式，零多余回流
+    if (vis) shown++;
+  });
+
+  const emptyEl = document.getElementById('empty-' + id);
+  if (emptyEl){
+    emptyEl.style.display = shown === 0 ? 'block' : 'none';
+    emptyEl.textContent = onlySel && !qRaw ? '当前没有已勾选的技能' : '没有匹配的 skill（试试别的关键词）';
+  }
+
+  const hasFilter = !!tokens.length || onlySel;
+  const tip = document.getElementById('flt-tip-' + id);
+  if (tip) tip.textContent = hasFilter ? `筛出 ${shown} 个` : '';
+  const b1 = document.getElementById('pick-btn-' + id);
+  const b2 = document.getElementById('unpick-btn-' + id);
+  if (b1) b1.textContent = hasFilter ? '勾选筛选结果' : '全选';
+  if (b2) b2.textContent = hasFilter ? '取消筛选结果' : '全不选';
+
+  updateCount(id);
+}
+
+function onEditorSearchKey(e, id){
+  if (e.key === 'Escape'){
+    e.stopPropagation();
+    e.preventDefault();
+    const input = document.getElementById('eq-' + id);
+    if (input) input.value = '';
+    window.agentEditorQuery[id] = '';
+    filterAgentGrid(id);
+  }
+}
+
+function toggleOnlySelected(id){
+  window.agentOnlySelected[id] = !window.agentOnlySelected[id];
+  const btn = document.getElementById('onlysel-btn-' + id);
+  if (btn) btn.classList.toggle('on', !!window.agentOnlySelected[id]);
+  filterAgentGrid(id);
+}
+
 function pickAll(id, v){
   const grid = document.getElementById('grid-' + id);
   if (!grid) return;
-  grid.querySelectorAll('input[type=checkbox]').forEach(cb => {
-    cb.checked = v;
-    cb.closest('.skitem').classList.toggle('on', v);
+  // 只作用当前筛选可见的项；未显示（被搜索过滤掉的）保持原勾选状态不变
+  const isFiltered = !!(window.agentEditorQuery[id] || window.agentOnlySelected[id]);
+  grid.querySelectorAll('.skitem').forEach(lab => {
+    if (isFiltered && lab.style.display === 'none') return;
+    const cb = lab.querySelector('input[type=checkbox]');
+    if (cb){ cb.checked = v; lab.classList.toggle('on', v); }
   });
   updateCount(id);
+  if (isFiltered && window.agentOnlySelected[id]) filterAgentGrid(id);
+}
+
+function onSkItemChange(id, cb){
+  cb.closest('.skitem').classList.toggle('on', cb.checked);
+  updateCount(id);
+  if (window.agentOnlySelected[id]) filterAgentGrid(id);
 }
 
 function updateCount(id){
