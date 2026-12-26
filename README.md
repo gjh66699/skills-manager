@@ -193,9 +193,11 @@ Every agent gets its own way of limiting which skills it sees — one adapter, n
 | Strategy | Agents | How it works |
 |---|---|---|
 | `per_skill_junction` | 15 enabled agents (Codex, WorkBuddy, CodeBuddy, …) | add/remove junctions only; never touches real directories or the central library |
-| `copy_mount` | `COPY_MOUNT_AGENTS` (Antigravity) | managed copies; removals move to `backup/<ts>/` for rollback |
+| `copy_mount` | `COPY_MOUNT_AGENTS` (e.g. `antigravity-cli`) | managed copies; removals move to `backup/<ts>/` for rollback |
 | `whole_dir_link` | agents whose `skills/` is a junction to the central library | reported as `dir-link`; can be narrowed by a native `config_filter` (e.g. Antigravity `skills.json` `include_only` / `exclude`) or switched to per-skill junctions after a `--dry-run` preview |
 | `config_filter` (optional) | Antigravity manifest, Codex `[[skills.config]]`, Claude `skillOverrides`, Copilot `disabledSkills`, OpenCode `permission.skill` | native allow/deny configuration, no file moves |
+
+> **Antigravity note:** it also discovers skills from shared roots like `~/.agents/skills`; unmounting a skill from Antigravity therefore also writes its name into the top-level `exclude` of `~/.gemini/config/skills.json` (mounting removes it). `per_skill_junction` is verified working on Antigravity 2.43.1.
 
 ```bash
 python profiles.py plan                 # dry-run: converge all enabled agents to the Core Global Profile
@@ -247,9 +249,10 @@ directory, reports what it found, and starts managing it. No allowlist, no code 
 its only MCP surface is its own stdio server (`mcp_server.py` / `mcp_readonly.py`). If you want to connect that server to an
 agent, configure it by hand — copy-paste snippets per agent are in [docs/MCP-SETUP.md](docs/MCP-SETUP.md).
 
-> **One caveat:** Electron-based apps (Antigravity) use Node's `Dirent.isDirectory()`, which
-> returns `false` for junctions — so those agents get **real copies** instead of links.
-> Everything else uses zero-cost junctions.
+> **One caveat:** older Electron-based agents used Node's `Dirent.isDirectory()`, which returns
+> `false` for junctions — those legacy agents (`COPY_MOUNT_AGENTS`, e.g. `antigravity-cli`) get
+> **real copies** instead of links. Antigravity 2.43.1's language server was re-verified to load
+> per-skill junctions (`GetAllSkills`), so it uses zero-cost junctions again.
 
 ## Safety
 
@@ -437,9 +440,11 @@ Agent 不该把整个技能库塞进上下文。技能分三层按需返回，�
 | 策略 | 适用 Agent | 落地方式 |
 |---|---|---|
 | `per_skill_junction` | 15 个逐个 junction 的启用 Agent | 只增删链接本身，不碰实体目录与中心库 |
-| `copy_mount` | `COPY_MOUNT_AGENTS`（如 Antigravity） | 受管副本；移除时移到 `backup/<ts>/` 可回滚，自定义目录保留 |
+| `copy_mount` | `COPY_MOUNT_AGENTS`（如 `antigravity-cli`） | 受管副本；移除时移到 `backup/<ts>/` 可回滚，自定义目录保留 |
 | `whole_dir_link` | skills 目录整体指向中心库的 Agent | 报告为 `dir-link`；优先用原生 `config_filter` 收敛，否则先 `--dry-run` 预览切换为逐技能 junction |
 | `config_filter`（可选） | Antigravity `skills.json`、Codex `[[skills.config]]`、Claude `skillOverrides`、Copilot `disabledSkills`、OpenCode `permission.skill` | 原生白名单/开关，不搬文件 |
+
+> **Antigravity 备注**：它还会从共享目录 `~/.agents/skills` 等发现技能；因此对 Antigravity 取消挂载技能时还会把技能名写入 `~/.gemini/config/skills.json` 顶层 `exclude`（挂载时移除），否则同名技能会从共享目录漏回。2.43.1 实测支持逐技能 junction。
 
 **Core Global Profile（core-global）**：30 个通用高频技能组成的全局常驻基线（含 `orca-cli` / `orca-team-local` / `orchestration`），天然排除 `scope: project-only`；
 不在基线里的技能仍可通过 `skills-manager-readonly` MCP 的 L1/L2/L3 按需读取。

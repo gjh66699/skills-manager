@@ -315,6 +315,56 @@ def _filter_plan_antigravity(agent, desired: list[str], cen: list[str]) -> dict:
     }
 
 
+def antigravity_toggle_exclude(agent, add=(), remove=()) -> dict | None:
+    """构造 Antigravity skills.json 顶层 exclude 的增量变更计划（op: write_manifest）。
+
+    Antigravity 除自己的 skills 目录外还会扫描 ~/.agents/skills 等共享根目录：
+    取消挂载单个技能时仅摘掉自己的链接不够（同名技能仍会从共享目录被发现），
+    顶层 exclude 才是对某个技能「Antigravity 不可见」的开关。
+    只改顶层 exclude，entries 与其余字段原样保留；无需变更时返回 None。
+    """
+    if dialect_for(agent) != "antigravity_manifest":
+        return None
+    mp = manifest_path(agent)
+    if not mp:
+        return None
+    data = _read_json_tolerant(mp)
+    if not isinstance(data, dict):
+        data = {}
+    old_excl = {str(x) for x in (data.get("exclude") or [])}
+    add_set = {str(x) for x in add if x}
+    rem_set = {str(x) for x in remove if x}
+    new_excl = (old_excl | add_set) - rem_set
+    if new_excl == old_excl:
+        return None
+    new = json.loads(json.dumps(data))
+    if new_excl:
+        new["exclude"] = sorted(new_excl)
+    else:
+        new.pop("exclude", None)
+    added = sorted(new_excl - old_excl)
+    removed = sorted(old_excl - new_excl)
+    parts = []
+    if added:
+        parts.append("新增 exclude " + (f"{len(added)} 个" if len(added) > 3 else str(added)))
+    if removed:
+        parts.append("移除 exclude " + (f"{len(removed)} 个" if len(removed) > 3 else str(removed)))
+    return {
+        "op": "write_manifest", "dialect": "antigravity_manifest",
+        "file": str(mp), "before": data, "after": new,
+        "summary": "Antigravity 顶层 exclude：" + "，".join(parts),
+    }
+
+
+def apply_antigravity_exclude(agent, add=(), remove=()) -> dict | None:
+    """立即把顶层 exclude 增量写入 skills.json（写前自动备份）。无变更时返回 None。"""
+    op = antigravity_toggle_exclude(agent, add=add, remove=remove)
+    if op is None:
+        return None
+    return apply_plan(agent, {"agent": agent.get("id"), "ops": [op], "requires_confirm": False},
+                      dry_run=False, confirm=True)
+
+
 def _filter_plan_deny(agent, desired: list[str], cen: list[str]) -> dict:
     """生成 deny 型方言的过滤计划（把不在 desired 里的技能关掉）。"""
     d = dialect_for(agent)
@@ -577,6 +627,14 @@ def plan_for_agent(agent, desired: list[str], cen: list[str] | None = None) -> d
             plan["notes"].append(f"实体目录 {n} 不在 desired 内，按安全约定不删除")
         else:
             plan["ops"].append({"op": "unlink", "name": n, "link": str(sd / n)})
+    # Antigravity 还会从 ~/.agents/skills 等共享目录发现技能：把「不在 desired」的中心库技能
+    # 写入 skills.json 顶层 exclude，desired 内的从 exclude 移除，保证可见集合精确等于 desired。
+    if dialect_for(agent) == "antigravity_manifest":
+        ex_op = antigravity_toggle_exclude(agent, add=sorted(cen_set - desired_set),
+                                           remove=sorted(desired_set))
+        if ex_op is not None:
+            plan["ops"].append(ex_op)
+            plan["notes"].append("同步维护 Antigravity skills.json 顶层 exclude（屏蔽共享目录 ~/.agents/skills 泄漏）")
     if plan["ops"]:
         plan["requires_confirm"] = True
     return plan

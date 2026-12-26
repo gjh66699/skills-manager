@@ -350,6 +350,72 @@ class TestBatchMount(_Base):
         self.assertTrue((self.central / "alpha").is_dir())
 
 
+class TestAntigravityExclude(_Base):
+    """Antigravity 逐技能 junction + 顶层 exclude 联动（~/.agents/skills 共享目录泄漏防护）。"""
+
+    def _setup(self):
+        for n in ("skill-a", "skill-b", "skill-c"):
+            _mk_skill(self.central, n)
+        root = self.tmp / "home" / ".gemini" / "antigravity"
+        sd = root / "skills"
+        sd.mkdir(parents=True)
+        hub.make_junction(sd / "skill-a", self.central / "skill-a")
+        a = {"id": "antigravity", "label": "Antigravity", "root": str(root),
+             "skills_dir": str(sd), "mcp_files": [], "plugins_dir": None,
+             "aux_skill_dirs": [], "skill_configs": [], "shared_skill_dirs": []}
+        mp = ms.manifest_path(a)
+        mp.parent.mkdir(parents=True, exist_ok=True)
+        mp.write_text(json.dumps({"entries": [{"path": str(sd)}]}, indent=2), encoding="utf-8")
+        hub.discover_agents = lambda: [a]
+        hub.load_agents_cfg = lambda: {"enabled": ["antigravity"]}
+        return a, sd, mp
+
+    def test_batch_unmount_uses_and_mount_lifts_top_exclude(self):
+        a, sd, mp = self._setup()
+        ok, msg = hub.act_skill_batch_mount({"name": "skill-b", "mount": False, "agent_ids": ["antigravity"]})
+        self.assertTrue(ok, msg)
+        data = json.loads(mp.read_text(encoding="utf-8"))
+        self.assertIn("skill-b", data["exclude"])
+        self.assertNotIn("skill-a", data["exclude"])
+        self.assertFalse(os_lexists(sd / "skill-b"))
+        self.assertTrue((self.central / "skill-b" / "SKILL.md").is_file())   # 中心库不动
+
+        ok, msg = hub.act_skill_batch_mount({"name": "skill-b", "mount": True, "agent_ids": ["antigravity"]})
+        self.assertTrue(ok, msg)
+        self.assertTrue(_is_link_kind(hub.link_kind(sd / "skill-b")[0], "junction"))
+        data = json.loads(mp.read_text(encoding="utf-8"))
+        self.assertNotIn("skill-b", data.get("exclude") or [])
+
+    def test_set_agent_syncs_exclude_for_all_unselected(self):
+        a, sd, mp = self._setup()
+        ok, msg = hub.act_skill_set_agent({"agent": "antigravity", "names": ["skill-a"]})
+        self.assertTrue(ok, msg)
+        data = json.loads(mp.read_text(encoding="utf-8"))
+        self.assertEqual(sorted(data.get("exclude") or []), ["skill-b", "skill-c"])
+        self.assertTrue(_is_link_kind(hub.link_kind(sd / "skill-a")[0], "junction"))
+
+        ok, msg = hub.act_skill_set_agent({"agent": "antigravity", "names": ["skill-a", "skill-b"]})
+        self.assertTrue(ok, msg)
+        data = json.loads(mp.read_text(encoding="utf-8"))
+        self.assertEqual(sorted(data.get("exclude") or []), ["skill-c"])
+        self.assertTrue(_is_link_kind(hub.link_kind(sd / "skill-b")[0], "junction"))
+
+    def test_plan_uses_junction_not_copy_and_writes_exclude(self):
+        a, sd, mp = self._setup()
+        plan = ms.plan_for_agent(a, ["skill-a", "skill-b"])
+        self.assertEqual(plan["strategy"], "per_skill_junction")
+        kinds = [o["op"] for o in plan["ops"]]
+        self.assertNotIn("replace_link_with_copy", kinds)
+        self.assertNotIn("copy_add", kinds)
+        self.assertIn("link", kinds)
+        self.assertIn("write_manifest", kinds)
+        r = ms.apply_plan(a, plan, dry_run=False, confirm=True)
+        self.assertTrue(r.get("ok"), r)
+        self.assertTrue(_is_link_kind(hub.link_kind(sd / "skill-b")[0], "junction"))
+        data = json.loads(mp.read_text(encoding="utf-8"))
+        self.assertEqual(sorted(data.get("exclude") or []), ["skill-c"])
+
+
 class TestWholeLinkSetAgent(_Base):
     """整目录直连中心库的 Agent（Antigravity / Claude）：通过原生过滤逐个调整，不动中心库。"""
 

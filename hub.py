@@ -1325,7 +1325,9 @@ def get_agent(aid):
 # 这些 agent 的 skill 加载器用 Node 的 Dirent.isDirectory() 过滤目录，
 # 而 junction/symlink 在那里 isSymbolicLink()=true、isDirectory()=false，
 # 会被直接跳过。对它们只能用实体复制。
-COPY_MOUNT_AGENTS = {"antigravity", "antigravity-cli"}
+# 注：Antigravity 2.43.1 的 language_server 实测已能识别逐技能 junction
+# （GetAllSkills 返回自己 skills 目录下 29 个 junction 技能），已移出本集合。
+COPY_MOUNT_AGENTS = {"antigravity-cli"}
 
 
 def make_copy(src: Path, dst: Path):
@@ -1911,6 +1913,21 @@ def act_skill_set_agent(payload):
         else:
             fail.append(f"{n}: 删除链接失败")
 
+    extra_msg = ""
+    if aid == "antigravity" and not need_copy:
+        import mount_strategies as _ms2
+        if _ms2.dialect_for(a) == "antigravity_manifest":
+            cen_all = _ms2.central_names()
+            ex_op = _ms2.antigravity_toggle_exclude(a, add=sorted(set(cen_all) - want),
+                                                    remove=sorted(want))
+            if ex_op is not None:
+                r = _ms2.apply_plan(a, {"agent": aid, "ops": [ex_op], "requires_confirm": False},
+                                    dry_run=False, confirm=True)
+                if r.get("ok"):
+                    extra_msg = "，顶层 exclude 已同步"
+                else:
+                    fail.append("exclude 写入失败")
+
     log(f"skill_set_agent {aid}: +{len(added)} swap={len(swapped)} -{len(removed)} skip={len(skipped)}")
     parts = []
     if added:
@@ -1923,7 +1940,7 @@ def act_skill_set_agent(payload):
         parts.append(f"{len(skipped)} 个实体目录未动")
     if fail:
         parts.append(f"{len(fail)} 个失败（{fail[0]}）")
-    return True, f"{aid}：" + ("，".join(parts) if parts else "没有变化")
+    return True, f"{aid}：" + ("，".join(parts) if parts else "没有变化") + extra_msg
 
 
 def act_skill_batch_mount(payload):
@@ -2004,11 +2021,25 @@ def act_skill_batch_mount(payload):
         dest = sd / name
         kind, tgt = link_kind(dest)
         need_copy = aid in COPY_MOUNT_AGENTS
+        is_antigravity = aid == "antigravity" and _ms.dialect_for(a) == "antigravity_manifest"
         if mount_flag:
+            toggled = False
+            if is_antigravity:
+                # 挂载：从顶层 exclude 移除（否则会挡住从共享目录 ~/.agents/skills 发现的同名技能，也挡住自己目录）
+                r = _ms.apply_antigravity_exclude(a, remove=[name])
+                if r is not None:
+                    if r.get("ok"):
+                        toggled = True
+                    else:
+                        failed.append(f"{aid}(exclude 写入失败)")
+                        continue
             if kind in ("junction", "symlink") and tgt:
                 try:
                     if Path(os.path.realpath(str(dest))).resolve() == cen_dir.resolve():
-                        skipped.append(f"{aid}(已挂载)")
+                        if toggled:
+                            changed.append(aid)
+                        else:
+                            skipped.append(f"{aid}(已挂载)")
                         continue
                 except Exception:
                     pass
@@ -2027,6 +2058,16 @@ def act_skill_batch_mount(payload):
             except Exception as e:
                 failed.append(f"{aid}({e})")
         else:
+            toggled = False
+            if is_antigravity:
+                # 取消挂载：把名字加入顶层 exclude（即使自己目录里没有链接，也要挡住共享目录的同名技能）
+                r = _ms.apply_antigravity_exclude(a, add=[name])
+                if r is not None:
+                    if r.get("ok"):
+                        toggled = True
+                    else:
+                        failed.append(f"{aid}(exclude 写入失败)")
+                        continue
             if kind in ("junction", "symlink", "broken"):
                 # 只删指向中心库的链接或同名链接（防误删用户自定义链接到外部目录的情况：确认 realpath 或名字匹配）
                 is_ours = True
@@ -2046,7 +2087,10 @@ def act_skill_batch_mount(payload):
                 # 实体目录：绝不直接删除，保护用户数据
                 kept_copy.append(aid)
             else:
-                skipped.append(f"{aid}(未挂载)")
+                if toggled:
+                    changed.append(aid)
+                else:
+                    skipped.append(f"{aid}(未挂载)")
 
     log(f"skill_batch_mount {name} mount={mount_flag}: changed={len(changed)} skip={len(skipped)} copy={len(kept_copy)} fail={len(failed)}")
     parts = [f"{'已挂载' if mount_flag else '已取消挂载'} {len(changed)} 个 Agent"]
