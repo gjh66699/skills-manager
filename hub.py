@@ -842,7 +842,9 @@ def scan():
             import mount_strategies as _ms
             ainfo["strategy"] = _ms.detect_strategy(a)
             ainfo["config_filter"] = _ms.read_filter_state(a) if _ms.dialect_for(a) else None
+            ainfo["can_filter"] = bool(_ms.dialect_for(a))
         except Exception:
+            ainfo["can_filter"] = False
             pass
         # ---- skills
         if a["skills_dir"]:
@@ -854,6 +856,17 @@ def scan():
             except Exception:
                 whole_link = False
             ainfo["whole_link"] = whole_link
+            if whole_link:
+                # 整目录链接下不能动物理目录，但有原生过滤方言时按「生效可见」集合逐个控制
+                fs = ainfo.get("config_filter") or {}
+                eff = set(central_names)
+                if fs.get("include_only"):
+                    eff &= set(fs["include_only"])
+                if fs.get("exclude"):
+                    eff -= set(fs["exclude"])
+                ainfo["effective_names"] = sorted(eff)
+            else:
+                ainfo["effective_names"] = []
             try:
                 names = sorted(os.listdir(sd))
             except OSError:
@@ -1815,7 +1828,31 @@ def act_skill_set_agent(payload):
         return False, f"{aid} 没有 skills 目录"
     sd = Path(a["skills_dir"])
     if _is_whole_linked(sd):
-        return False, f"{aid} 的 skills 目录整体指向中心库，不支持逐个调整（相当于全选）"
+        # 整目录直连中心库：绝不能直接增删目录里的项目（那是中心库实体本身）。
+        # 有原生过滤方言（Antigravity include_only、Claude skillOverrides 等）时走原生配置逐个开关。
+        import mount_strategies as _ms
+        d = _ms.dialect_for(a)
+        if not d:
+            return False, f"{aid} 的 skills 目录整体指向中心库，且没有原生过滤配置，不支持逐个调整"
+        cen_names = sorted(c["name"] for c in list_central()[0])
+        cen_set = set(cen_names)
+        want_clean = {str(x) for x in want}
+        invalid = sorted(want_clean - cen_set)
+        want_list = sorted(want_clean & cen_set)
+        if d == "antigravity_manifest":
+            op = _ms._filter_plan_antigravity(a, want_list, cen_names)
+        else:
+            op = _ms._filter_plan_deny(a, want_list, cen_names)
+        r = _ms.apply_plan(a, {"agent": aid, "ops": [op], "requires_confirm": False},
+                           dry_run=False, confirm=True)
+        if not r.get("ok"):
+            errs = "; ".join(str(x.get("error")) for x in (r.get("results") or []) if x.get("error"))
+            return False, f"{aid} 写入原生过滤失败：{errs or r.get('error') or '未知错误'}"
+        log(f"skill_set_agent(filter) {aid}: {len(want_list)}/{len(cen_names)} via {d}")
+        msg = f"{aid}：已生效 {len(want_list)} 个技能（保留整目录链接，写入原生过滤，写前已备份）"
+        if invalid:
+            msg += f"；{len(invalid)} 个不在中心库的名字已忽略"
+        return True, msg
     cen = central_skills_dir()
     want = {str(x) for x in want}
     need_copy = aid in COPY_MOUNT_AGENTS

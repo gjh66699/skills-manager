@@ -274,6 +274,76 @@ class TestAntigravityManifest(_Base):
         self.assertEqual(op["after"]["exclude"], ["skill-b"])
 
 
+class TestWholeLinkSetAgent(_Base):
+    """整目录直连中心库的 Agent（Antigravity / Claude）：通过原生过滤逐个调整，不动中心库。"""
+
+    def _whole_agent(self, aid):
+        cen = self.central
+        for n in ("skill-a", "skill-b", "skill-c"):
+            _mk_skill(cen, n)
+        sd = self.tmp / f"{aid}-skills"
+        hub.make_junction(sd, cen)
+        root = self.tmp / aid / f"{aid}-root"
+        root.mkdir(parents=True, exist_ok=True)
+        a = {"id": aid, "label": aid, "root": str(root), "skills_dir": str(sd),
+             "mcp_files": [], "plugins_dir": None, "aux_skill_dirs": [],
+             "skill_configs": [], "shared_skill_dirs": []}
+        if aid == "claude":
+            (root / "settings.json").write_text(json.dumps(
+                {"skillOverrides": {"skill-a": "off"}}), encoding="utf-8")
+            a["skill_configs"] = [str(root / "settings.json")]
+        hub.discover_agents = lambda: [a]
+        return a, sd
+
+    def test_antigravity_whole_link_per_skill_filter(self):
+        a, sd = self._whole_agent("antigravity")
+        mp = ms.manifest_path(a)
+        mp.parent.mkdir(parents=True, exist_ok=True)
+        mp.write_text(json.dumps({
+            "entries": [{"path": str(self.central), "include_only": ["skill-a", "skill-b"]}]
+        }), encoding="utf-8")
+        # Antigravity 的 manifest_path 若优先取 config 目录注册路径，这里直接验证执行结果
+        ok, msg = hub.act_skill_set_agent({"agent": "antigravity", "names": ["skill-a"]})
+        self.assertTrue(ok, msg)
+        data = json.loads(mp.read_text(encoding="utf-8"))
+        inc = next(e for e in data["entries"] if e.get("path") == str(self.central))["include_only"]
+        self.assertEqual(inc, ["skill-a"])
+        # 中心库 3 个技能目录完好、目录链接仍是链接
+        self.assertTrue(hub._is_link(sd))
+        for n in ("skill-a", "skill-b", "skill-c"):
+            self.assertTrue((self.central / n / "SKILL.md").is_file())
+
+    def test_claude_whole_link_filter_can_reenable(self):
+        a, sd = self._whole_agent("claude")
+        ok, msg = hub.act_skill_set_agent({"agent": "claude", "names": ["skill-a"]})
+        self.assertTrue(ok, msg)
+        ov = json.loads((Path(a["root"]) / "settings.json").read_text(encoding="utf-8"))["skillOverrides"]
+        self.assertNotIn("skill-a", ov)          # 重新勾选后旧的 off 被清掉
+        self.assertEqual(ov.get("skill-b"), "off")
+        self.assertEqual(ov.get("skill-c"), "off")
+        # 再勾选 skill-b
+        ok2, _ = hub.act_skill_set_agent({"agent": "claude", "names": ["skill-a", "skill-b"]})
+        self.assertTrue(ok2)
+        ov2 = json.loads((Path(a["root"]) / "settings.json").read_text(encoding="utf-8"))["skillOverrides"]
+        self.assertEqual(ov2, {"skill-c": "off"})
+        self.assertTrue(hub._is_link(sd))
+
+    def test_opencode_and_copilot_deny_reenable(self):
+        for d, key in (("copilot_settings", "disabledSkills"), ("opencode_json", "skill")):
+            a = self.agent(aid="x-" + d)
+            Path(a["root"]).mkdir(parents=True, exist_ok=True)
+            with mock.patch.object(ms, "dialect_for", return_value=d), \
+                 mock.patch.object(ms, "config_path", return_value=Path(a["root"]) / ("f.json")):
+                cp = Path(a["root"]) / "f.json"
+                cp.write_text("{}", encoding="utf-8")
+                op = ms._filter_plan_deny(a, ["skill-a"], ["skill-a", "skill-b"])
+                if key == "disabledSkills":
+                    self.assertEqual(op["after"]["disabledSkills"], ["skill-b"])
+                else:
+                    self.assertEqual(op["after"]["permission"]["skill"],
+                                     {"*": "allow", "skill-b": "deny"})
+
+
 class TestDenyDialects(_Base):
     def test_codex_toml_managed_block(self):
         _mk_skill(self.central, "skill-a")

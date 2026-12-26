@@ -70,23 +70,28 @@ body{
 .brand .t1{font-size:13.5px;font-weight:600;letter-spacing:.3px}
 .brand .t2{font-size:9.5px;color:var(--ink4);letter-spacing:1px;text-transform:uppercase;margin-top:-1px}
 
-.nav{display:flex;flex-direction:column;gap:1px}
+.nav{position:relative;display:flex;flex-direction:column;gap:1px}
+.nav-pill{
+  position:absolute;left:0;right:0;top:0;height:31px;border-radius:7px;
+  background:var(--s2);box-shadow:0 1px 3px rgba(0,0,0,.25),inset 0 1px rgba(255,255,255,.04);
+  pointer-events:none;z-index:0;opacity:0;
+  transition:transform .34s cubic-bezier(.22,1,.36,1),height .22s var(--ease),opacity .2s ease;
+}
+.nav-pill.ready{opacity:1}
+.nav-pill::before{
+  content:'';position:absolute;left:-10px;top:50%;width:2px;height:20px;
+  background:#fff;border-radius:0 2px 2px 0;transform:translateY(-50%);
+}
 .nav-i{
-  position:relative;
+  position:relative;z-index:1;
   display:flex;align-items:center;gap:9px;
   padding:7px 10px;border-radius:7px;
   font-size:12.5px;color:var(--ink2);cursor:pointer;
-  transition:background var(--dur) var(--ease-io),color var(--dur);
+  transition:background .2s ease,color .2s ease;
   user-select:none;
 }
-.nav-i::before{
-  content:'';position:absolute;left:-10px;top:50%;width:2px;height:0;
-  background:#fff;border-radius:0 2px 2px 0;transform:translateY(-50%);
-  transition:height .24s var(--ease);
-}
-.nav-i:hover{background:var(--s3);color:var(--ink)}
-.nav-i.on{background:var(--s2);color:#fff}
-.nav-i.on::before{height:20px}
+.nav-i:hover{background:rgba(255,255,255,.035);color:var(--ink)}
+.nav-i.on{background:transparent;color:#fff}
 .nav-i .ic{width:15px;height:15px;flex-shrink:0;opacity:.7;transition:opacity var(--dur)}
 .nav-i.on .ic{opacity:1}
 .nav-i .lb{flex:1}
@@ -131,7 +136,7 @@ body{
 .top h2{font-size:20px;font-weight:600;letter-spacing:-.2px;line-height:1.2}
 .top .sub{font-size:11px;color:var(--ink3);margin-top:3px;font-variant-numeric:tabular-nums}
 .top .acts{display:flex;gap:7px;align-items:center;padding-bottom:2px}
-.content{padding:16px 28px 80px;max-width:1240px;width:100%}
+.content{padding:16px 28px 80px;max-width:1240px;width:100%;display:grid;align-items:start;justify-items:stretch}
 
 /* ================= 按钮 ================= */
 button{
@@ -228,7 +233,7 @@ button.sm{padding:0 8px;font-size:11px;height:24px;border-radius:6px}
 .bignum{display:flex;align-items:baseline;gap:7px;margin-bottom:4px}
 .bignum .n{
   font-size:44px;font-weight:600;letter-spacing:-2px;line-height:1;
-  font-variant-numeric:tabular-nums;animation:numIn .7s var(--ease) both;
+  font-variant-numeric:tabular-nums;
 }
 @keyframes numIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .bignum .u{font-size:11px;color:var(--ink3)}
@@ -285,9 +290,12 @@ button.sm{padding:0 8px;font-size:11px;height:24px;border-radius:6px}
 .metric:hover::after{transform:scaleX(1)}
 
 /* ================= 面板 ================= */
-.panel{display:none}
-.panel.on{display:block;animation:panelIn .28s var(--ease) both}
-@keyframes panelIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.panel{display:none;min-width:0}
+.panel.on{display:block;grid-area:1/1;animation:panelIn .26s cubic-bezier(.22,1,.36,1) backwards}
+.panel.panel-leaving{display:block;grid-area:1/1;pointer-events:none;animation:panelOut .15s cubic-bezier(.4,0,1,1) forwards}
+@keyframes panelIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes panelOut{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-5px)}}
+@media (prefers-reduced-motion:reduce){.panel.on,.panel.panel-leaving{animation:none}}
 
 .sect{margin-bottom:26px}
 .sect-h{display:flex;align-items:center;gap:8px;margin-bottom:10px}
@@ -513,10 +521,11 @@ button.sm{padding:0 8px;font-size:11px;height:24px;border-radius:6px}
 /* modal */
 .mask{
   position:fixed;inset:0;background:rgba(6,7,10,.76);backdrop-filter:blur(8px);
-  display:none;place-items:center;z-index:100;padding:20px;
-  animation:maskIn .2s var(--ease-io) both;
+  display:grid;place-items:center;z-index:100;padding:20px;
+  opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .2s var(--ease-io),visibility 0s linear .2s;
 }
-.mask.on{display:grid}
+.mask.on{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .2s var(--ease-io),visibility 0s}
 #boot{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:var(--bg);transition:opacity .35s}
 #boot.off{opacity:0;pointer-events:none}
 .boot-in{text-align:center}
@@ -638,8 +647,10 @@ button.sm{padding:0 8px;font-size:11px;height:24px;border-radius:6px}
 .modal{
   background:var(--s1);border:1px solid var(--line2);border-radius:14px;
   max-width:640px;width:100%;max-height:84vh;overflow:auto;
-  animation:modalIn .3s var(--ease) both;
+  opacity:0;transform:translateY(10px) scale(.975);
+  transition:transform .24s cubic-bezier(.22,1,.36,1),opacity .18s ease;
 }
+.mask.on .modal{opacity:1;transform:none}
 @keyframes modalIn{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
 .modal-h{
   padding:15px 20px;border-bottom:1px solid var(--line);
@@ -747,8 +758,7 @@ pre{
 
 /* motion */
 @keyframes rowIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-.tbl tbody tr{animation:rowIn .32s var(--ease) both}
-.acard,.issue{animation:rowIn .34s var(--ease) both}
+/* 列表与卡片刷新不整表重播入场动画，避免切换面板/后台刷新时整页抖动 */
 input[type=checkbox]{transition:transform .16s var(--ease),box-shadow .16s}
 input[type=checkbox]:hover{box-shadow:0 0 0 3px rgba(255,255,255,.07)}
 input[type=checkbox]:active{transform:scale(.88)}
@@ -808,8 +818,12 @@ input[type=checkbox]:checked{animation:checkPop .24s var(--ease)}
   *{animation-duration:.01ms !important;transition-duration:.01ms !important}
 }
 
+.top-nav{display:none}
 @media(max-width:1040px){
   .side{display:none}
+  .top-nav{display:flex;gap:6px;padding:10px 18px 0;flex-wrap:wrap}
+  .top-nav .tn-btn{padding:6px 13px;border-radius:8px;background:var(--s2);border:1px solid var(--line);color:var(--ink2);font-size:12px;cursor:pointer;transition:background .2s,color .2s,border-color .2s}
+  .top-nav .tn-btn.on{background:var(--s4);color:#fff;border-color:var(--line3)}
   .hero{grid-template-columns:1fr}
   .hero-side{border-left:none;border-top:1px solid var(--line)}
   .starwrap{height:340px}
@@ -867,6 +881,7 @@ input[type=checkbox]:checked{animation:checkPop .24s var(--ease)}
     </div>
 
     <nav class="nav" id="nav">
+      <div class="nav-pill" id="nav-pill"></div>
       <div class="nav-i on" data-p="diag">
         <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"
              stroke-linecap="round" stroke-linejoin="round">
@@ -914,6 +929,12 @@ input[type=checkbox]:checked{animation:checkPop .24s var(--ease)}
   </aside>
 
   <div class="main">
+    <div class="top-nav" id="top-nav">
+      <button class="tn-btn on" data-p="diag">诊断</button>
+      <button class="tn-btn" data-p="skills">Skills</button>
+      <button class="tn-btn" data-p="git">备份</button>
+      <button class="tn-btn" data-p="logic">逻辑</button>
+    </div>
     <div class="top">
       <div>
         <h2 id="ptitle">诊断</h2>
@@ -985,27 +1006,40 @@ input[type=checkbox]:checked{animation:checkPop .24s var(--ease)}
 </script>
 <script>
 let S = null, G = null;
+let curPanelId = 'diag';
+const dirtyPanels = new Set();
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LOGO_LOADING = '<img src="/brand/anim/logo-loading-dark.svg" alt="" style="width:24px;height:24px;vertical-align:-7px;margin-right:8px">';
 
 /* ---------------- data ---------------- */
-async function load(showToast){
-  $('#rescan').disabled = true; $('#rescan').textContent = '扫描中…';
+async function load(showToast, opts){
+  const quiet = !!(opts && opts.quiet);
+  const btn = $('#rescan');
+  if (!quiet){ btn.disabled = true; btn.textContent = '扫描中…'; }
   try{
     const [rs, rg] = await Promise.all([fetch('/api/state'), fetch('/api/git')]);
     S = await rs.json();
     G = await rg.json().catch(() => null);
     if (S.error) { $('#sub').textContent = '扫描出错'; console.error(S.error); return; }
     render();
+    if (curPanelId === 'logic' && !LG) loadLogic();
     if (showToast) toast('ok', '扫描完成');
   }catch(e){
-    toast('bad', '无法连接到后端：' + e.message);
+    if (!quiet) toast('bad', '无法连接到后端：' + e.message);
   }finally{
-    $('#rescan').disabled = false; $('#rescan').textContent = '重新扫描';
+    if (!quiet){ btn.disabled = false; btn.textContent = '重新扫描'; }
     const boot = $('#boot');
     if (boot){ boot.classList.add('off'); setTimeout(() => boot.remove(), 400); }
   }
+}
+
+function renderPanel(id){
+  if (!S) return;
+  if (id === 'diag'){ renderDiagHero(); renderStar(); renderDiag(); }
+  else if (id === 'skills') renderSkills();
+  else if (id === 'git') renderGit();
+  else if (id === 'logic'){ if (LG) renderLogic(); else loadLogic(); }
 }
 
 async function runAction(action, payload, options){
@@ -1021,7 +1055,7 @@ async function runAction(action, payload, options){
     }));
     if (!r.ok) throw new Error(j.msg || j.error || `HTTP ${r.status}`);
     if (!opts.silent) toast(j.ok ? 'ok' : 'bad', j.msg || (j.ok ? '执行完成' : '没有可执行的项目'));
-    if (opts.refresh !== false) await load();
+    if (opts.refresh !== false) await load(false, {quiet:true});
     return j;
   }catch(e){
     if (!opts.silent) toast('bad', '执行失败：' + e.message);
@@ -1091,7 +1125,9 @@ function render(){
   $('#c-diag').classList.toggle('al', probs > 0);
   $('#c-skills').textContent = S.mounts.length;
 
-  renderDiagHero(); renderStar(); renderDiag(); renderSkills(); renderGit();
+  dirtyPanels.add('diag'); dirtyPanels.add('skills'); dirtyPanels.add('git');
+  renderPanel(curPanelId);
+  dirtyPanels.delete(curPanelId);
 }
 
 /* ---------------- 诊断 ---------------- */
@@ -1137,9 +1173,11 @@ function openStarAgent(a){
 function renderStar(){
   const el = $('#star');
   if (!el || !S) return;
-  if (STAR){ STAR.destroy(); STAR = null; }
-
   const agents = (S.agents || []).slice();
+  const sig = S.stats.central_skills + '|' + agents.map(a =>
+    [a.id, a.enabled ? 1 : 0, a.broken_count, a.copy_count, a.skill_count].join(':')).join(',');
+  if (STAR && STAR.sig === sig && document.getElementById('star-canvas')) return;
+  if (STAR){ STAR.destroy(); STAR = null; }
   if (!agents.length){ el.innerHTML = ''; return; }
 
   const grade = a => !a.enabled ? 'off'
@@ -1210,6 +1248,7 @@ function renderStar(){
     zoom:1, targetZoom:1, hover:-1, down:false, dragged:false,
     raf:0, nodes:[], destroy:null
   };
+  state.sig = sig;
   STAR = state;
 
   const n = agents.length;
@@ -2426,6 +2465,7 @@ function initGalaxy(items, signature){
 
   galaxyRuntime = {
     signature,
+    refit: fit,
     setQuery,
     nextMatch,
     focus,
@@ -2561,11 +2601,14 @@ function askRemoveSkill(name){
 }
 
 /* ---------------- Skills · 按 Agent 看 ---------------- */
-function renderByAgent(){
-  const q = ($('#q-skill').value || '').trim().toLowerCase();
+function _agentGroups(){
   const byAgent = {};
   S.mounts.forEach(m => (byAgent[m.agent] = byAgent[m.agent] || []).push(m));
+  return byAgent;
+}
 
+function renderByAgent(){
+  const byAgent = _agentGroups();
   const total = S.central.count;
   const PRIORITY = ['workbuddy', 'codex', 'codebuddy', 'cursor', 'claude', 'qoder',
                     'qoder-cn', 'qoderwork', 'qoderworkcn', 'trae', 'trae-cn', 'gemini', 'qwen'];
@@ -2581,51 +2624,80 @@ function renderByAgent(){
   $('#skill-hint').textContent =
     `${agents.filter(a => a.enabled).length} 个启用的 agent · 中心库 ${total} 个`;
 
+  $('#skills-body').innerHTML = agents.length
+    ? `<div class="agrid">${agents.map(agentCardHtml).join('')}</div>`
+    : `<div class="empty">没有检测到 agent</div>`;
+}
+
+function refreshAgentCard(id){
+  const el = document.querySelector(`.acard[data-aid="${CSS.escape(id)}"]`);
+  if (!el || !S) return renderByAgent();
+  const a = (S.agents || []).find(x => x.id === id);
+  if (!a) return renderByAgent();
+  const tmp = document.createElement('div');
+  tmp.innerHTML = agentCardHtml(a);
+  el.replaceWith(tmp.firstElementChild);
+}
+
+function agentCardHtml(a){
+  const q = ($('#q-skill').value || '').trim().toLowerCase();
+  const byAgent = _agentGroups();
+  const total = S.central.count;
   const cenNames = (S.central.skills || []).map(c => c.name);
+  const all = byAgent[a.id] || [];
+  const byName = {}; all.forEach(m => { byName[m.name] = m; });
+  const canNative = !!(a.can_filter || (a.config_filter && a.config_filter.dialect));
+  const editable = !a.whole_link || canNative;
 
-  const card = a => {
-    const all = byAgent[a.id] || [];
-    const ms = q ? all.filter(m => m.name.toLowerCase().includes(q)) : all;
-    const full = all.length >= total;
-    const editing = expandedAgents.has(a.id);
-    const haveSet = new Set(all.map(m => m.name));
+  // 生效技能集合：整目录直连时以原生过滤后的 effective_names 为准，否则按物理挂载
+  const effSet = new Set(a.whole_link ? (a.effective_names || cenNames) : all.map(m => m.name));
+  const effList = a.whole_link ? cenNames.filter(n => effSet.has(n)) : all.map(m => m.name);
+  const shownEff = q ? effList.filter(n => n.toLowerCase().includes(q)) : effList;
+  const full = effSet.size >= total;
+  const editing = expandedAgents.has(a.id);
 
-    const chips = ms.slice(0, 16).map(m => {
-      const cls = m.kind === 'link' ? '' : m.kind === 'copy' ? 'wn' : 'bad';
-      const tip = m.kind === 'link'
-        ? (m.link_type === 'dir-link' ? '整目录链接' : '链接')
-        : (m.kind === 'copy' ? '实体副本 ' + (m.size_text || '') : '死链');
-      return `<span class="chip ${cls}" style="font-size:10.5px;padding:1px 6px" title="${esc(tip)}">${esc(m.name)}</span>`;
-    }).join('');
+  const chipFor = n => {
+    const m = byName[n];
+    const kind = m ? m.kind : 'link';
+    const lt = m ? m.link_type : '';
+    const cls = kind === 'link' ? '' : kind === 'copy' ? 'wn' : 'bad';
+    const tip = a.whole_link ? '整目录链接（原生过滤控制生效）'
+      : (kind === 'link' ? (lt === 'dir-link' ? '整目录链接' : '链接')
+      : (kind === 'copy' ? '实体副本 ' + (m.size_text || '') : '死链'));
+    return `<span class="chip ${cls}" style="font-size:10.5px;padding:1px 6px" title="${esc(tip)}">${esc(n)}</span>`;
+  };
 
-    const body = editing ? `
-      <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px">
+  const body = editing ? `
+      <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
         <button class="sm ghost" onclick="pickAll('${esc(a.id)}',true)">全选</button>
         <button class="sm ghost" onclick="pickAll('${esc(a.id)}',false)">全不选</button>
+        ${a.whole_link ? `<span style="font-size:11px;color:var(--ink3)">整目录链接不动，用原生过滤控制生效</span>` : ''}
         <span style="margin-left:auto;font-size:11px;color:var(--ink3)">
-          已选 <b style="color:var(--ink)" id="cnt-${esc(a.id)}">${haveSet.size}</b> / ${cenNames.length}
+          已选 <b style="color:var(--ink)" id="cnt-${esc(a.id)}">${effSet.size}</b> / ${cenNames.length}
         </span>
       </div>
       <div class="skgrid" id="grid-${esc(a.id)}">
-        ${cenNames.map(n => `<label class="skitem ${haveSet.has(n) ? 'on' : ''}">
-          <input type="checkbox" data-n="${esc(n)}" ${haveSet.has(n) ? 'checked' : ''}
+        ${cenNames.map(n => `<label class="skitem ${effSet.has(n) ? 'on' : ''}">
+          <input type="checkbox" data-n="${esc(n)}" ${effSet.has(n) ? 'checked' : ''}
             onchange="this.closest('.skitem').classList.toggle('on', this.checked);updateCount('${esc(a.id)}')">
           <span title="${esc(n)}">${esc(n)}</span>
         </label>`).join('')}
       </div>
       <div style="margin-top:9px;display:flex;gap:7px">
-        <button class="sm primary" onclick="saveAgentSkills('${esc(a.id)}')">保存</button>
+        <button class="sm primary" data-save="${esc(a.id)}" onclick="saveAgentSkills('${esc(a.id)}')">保存</button>
         <button class="sm ghost" onclick="toggleEdit('${esc(a.id)}')">收起</button>
       </div>` : `
-      ${ms.length
-        ? `<div class="names">${chips}${all.length > 16
-            ? `<span class="more" onclick="toggleEdit('${esc(a.id)}')">还有 ${all.length - 16} 个</span>` : ''}</div>`
-        : `<div style="font-size:11.5px;color:var(--ink3);margin-bottom:6px">没有挂载任何 skill</div>`}
-      <div style="margin-top:9px;display:flex;justify-content:flex-end">
-        <button class="sm ghost" onclick="toggleEdit('${esc(a.id)}')">编辑挂载</button>
+      ${shownEff.length
+        ? `<div class="names">${shownEff.slice(0, 16).map(chipFor).join('')}${shownEff.length > 16
+            ? `<span class="more" onclick="toggleEdit('${esc(a.id)}')">还有 ${shownEff.length - 16} 个</span>` : ''}</div>`
+        : `<div style="font-size:11.5px;color:var(--ink3);margin-bottom:6px">${q ? '没有匹配的生效技能' : '当前生效 0 个技能'}</div>`}
+      <div style="margin-top:9px;display:flex;align-items:center;gap:8px">
+        ${a.whole_link ? `<span style="font-size:11px;color:var(--ink3)">${a.can_filter ? '原生过滤生效中 · 可逐个调整' : '整目录链接中心库'}</span>` : ''}
+        <span style="margin-left:auto"></span>
+        ${editable ? `<button class="sm ghost" onclick="toggleEdit('${esc(a.id)}')">调整技能</button>` : ''}
       </div>`;
 
-    return `<div class="acard ${a.enabled ? '' : 'off'} ${editing ? 'editing' : ''}" data-aid="${esc(a.id)}">
+  return `<div class="acard ${a.enabled ? '' : 'off'} ${editing ? 'editing' : ''}" data-aid="${esc(a.id)}">
       <div class="acard-h">
         ${agentIcon(a.id, 32, a.icon)}
         <div style="flex:1;min-width:0">
@@ -2637,24 +2709,20 @@ function renderByAgent(){
             onchange="toggleAgentEnabled('${esc(a.id)}', this.checked)">
           <i></i>
         </label>
-        <span class="chip ${full ? 'ok' : 'wn'}" style="flex-shrink:0;min-width:44px;justify-content:center">
-          ${all.length}${full ? '' : ' / ' + total}</span>
+        <span class="chip ${full ? 'ok' : 'wn'}" style="flex-shrink:0;min-width:44px;justify-content:center"
+          title="${a.whole_link ? '生效可见 / 中心库总数' : '挂载数'}">
+          ${effSet.size}${full && !a.whole_link ? '' : ' / ' + total}</span>
       </div>
-      <div class="acard-b">${a.whole_link
-        ? `<div style="font-size:11px;color:var(--ink3)">整个 skills 目录直连中心库（等同于全选，不能逐个调整）</div>`
+      <div class="acard-b">${!editable
+        ? `<div style="font-size:11px;color:var(--ink3)">整个 skills 目录直连中心库（无原生过滤，不可逐个调整）</div>`
         : body}</div>
     </div>`;
-  };
-
-  $('#skills-body').innerHTML = agents.length
-    ? `<div class="agrid">${agents.map(card).join('')}</div>`
-    : `<div class="empty">没有检测到 agent</div>`;
 }
 
 function toggleEdit(id){
   if (expandedAgents.has(id)) expandedAgents.delete(id);
   else expandedAgents.add(id);
-  renderSkills();
+  refreshAgentCard(id);
 }
 
 function pickAll(id, v){
@@ -2678,17 +2746,36 @@ async function saveAgentSkills(id){
   const grid = document.getElementById('grid-' + id);
   if (!grid) return;
   const names = [...grid.querySelectorAll('input:checked')].map(cb => cb.dataset.n);
-  toast('ok', '保存中…');
+  const btn = document.querySelector(`button[data-save="${CSS.escape(id)}"]`);
+  if (btn){ btn.disabled = true; btn.textContent = '保存中…'; }
   try{
     const r = await fetch('/api/action', {
       method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({action:'skill_set_agent', payload:{agent:id, names}})
     });
     const j = await r.json();
-    toast(j.ok ? 'ok' : 'bad', j.msg);
-    expandedAgents.delete(id);
-    await load();
-  }catch(e){ toast('bad', '保存失败：' + e.message); }
+    if (j.ok){
+      const a = (S.agents || []).find(x => x.id === id);
+      if (a && a.whole_link){
+        a.effective_names = names.slice();
+      }else{
+        const want = new Set(names);
+        S.mounts = S.mounts.filter(m => m.agent !== id || want.has(m.name));
+        const haveNow = new Set(S.mounts.filter(m => m.agent === id).map(m => m.name));
+        names.forEach(n => { if (!haveNow.has(n)) S.mounts.push({agent:id, name:n, kind:'link', link_type:'junction', in_central:true}); });
+        if (a){ a.skill_count = names.length; a.link_count = names.length; }
+      }
+      toast('ok', j.msg);
+      refreshAgentCard(id);
+      $('#c-skills').textContent = S.mounts.length;
+    }else{
+      toast('bad', j.msg);
+    }
+    await load(false, {quiet:true});
+  }catch(e){
+    toast('bad', '保存失败：' + e.message);
+    if (btn){ btn.disabled = false; btn.textContent = '保存'; }
+  }
 }
 
 async function toggleAgentEnabled(id, on){
@@ -2701,7 +2788,7 @@ async function toggleAgentEnabled(id, on){
     });
     const j = await r.json();
     toast(j.ok ? 'ok' : 'bad', j.msg);
-    await load();
+    await load(false, {quiet:true});
   }catch(e){ toast('bad', '切换失败：' + e.message); }
 }
 
@@ -3500,21 +3587,36 @@ async function catPost(action, payload){
   return r.json();
 }
 
-async function loadLogic(){
+let LG_LOADING = null;
+async function loadLogic(force){
   const el = $('#logic-body');
   if (!el) return;
-  el.innerHTML = '<div class="empty">正在读取逻辑元数据…</div>';
-  try{
-    const [cats, skills, projects, conflicts, cov, backups, budget] = await Promise.all([
-      catGet('categories'), catGet('skills', {limit: 200, full_desc: 1}),
-      catGet('projects'), catGet('conflicts'), catGet('coverage'), catGet('backups'),
-      catGet('budget')
-    ]);
-    LG = {cats, skills, projects, conflicts, cov, backups, budget};
-    renderLogic();
-  }catch(e){
-    el.innerHTML = `<div class="empty">读取失败：${esc(e.message)}</div>`;
-  }
+  const hasData = !!LG;
+  if (!hasData) el.innerHTML = '<div class="empty">正在读取逻辑元数据…</div>';
+  if (LG_LOADING && !force) return LG_LOADING;
+  LG_LOADING = (async () => {
+    const y = window.scrollY;
+    try{
+      const [cats, skills, projects, conflicts, cov, backups, budget] = await Promise.all([
+        catGet('categories'), catGet('skills', {limit: 200, full_desc: 1}),
+        catGet('projects'), catGet('conflicts'), catGet('coverage'), catGet('backups'),
+        catGet('budget')
+      ]);
+      LG = {cats, skills, projects, conflicts, cov, backups, budget};
+      const active = document.activeElement;
+      const editingInput = active && el.contains(active) && /^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName);
+      if (!editingInput){
+        renderLogic();
+        if (curPanelId === 'logic') window.scrollTo(0, y);
+      }
+    }catch(e){
+      if (!hasData) el.innerHTML = `<div class="empty">读取失败：${esc(e.message)}</div>`;
+      else toast('bad', '逻辑数据刷新失败：' + e.message);
+    }finally{
+      LG_LOADING = null;
+    }
+  })();
+  return LG_LOADING;
 }
 
 function logicSkillRow(s){
@@ -3896,15 +3998,58 @@ function toast(kind, msg){
 }
 
 const PTITLE = {diag:'诊断', skills:'Skills', git:'备份', logic:'逻辑'};
+let panelSwitchTimer = null;
+
+function moveNavPill(instant){
+  const pill = $('#nav-pill');
+  if (!pill) return;
+  const cur = document.querySelector('#nav .nav-i.on');
+  if (!cur || !cur.offsetParent) return;   // 侧边栏隐藏时不更新
+  if (instant) pill.style.transition = 'none';
+  pill.style.transform = `translateY(${cur.offsetTop}px)`;
+  pill.style.height = `${cur.offsetHeight}px`;
+  if (instant){ void pill.offsetHeight; pill.style.transition = ''; }
+  pill.classList.add('ready');
+}
+
 function switchPanel(id){
+  if (!PTITLE[id]) return;
+  curPanelId = id;
   if (location.hash !== '#' + id) history.replaceState(null, '', '#' + id);
   document.querySelectorAll('.nav-i').forEach(x => x.classList.toggle('on', x.dataset.p === id));
-  document.querySelectorAll('.panel').forEach(x => x.classList.toggle('on', x.id === 'p-' + id));
+  document.querySelectorAll('.top-nav .tn-btn').forEach(x => x.classList.toggle('on', x.dataset.p === id));
+  moveNavPill();
   $('#ptitle').textContent = PTITLE[id] || id;
-  if (id === 'diag' && !STAR) requestAnimationFrame(renderStar);
-  if (id === 'logic') loadLogic();
+
+  const next = document.getElementById('p-' + id);
+  const prev = document.querySelector('.panel.on');
+  // 连续快速切换时立即清掉正在离场的面板，避免叠层堆积
+  document.querySelectorAll('.panel-leaving').forEach(el => el.classList.remove('panel-leaving'));
+  clearTimeout(panelSwitchTimer);
+
+  if (prev === next){
+    next.classList.add('on');
+  }else{
+    if (S && dirtyPanels.has(id)){ renderPanel(id); dirtyPanels.delete(id); }
+    if (prev){ prev.classList.remove('on'); prev.classList.add('panel-leaving'); }
+    next.classList.add('on');
+    window.scrollTo(0, 0);
+    panelSwitchTimer = setTimeout(() => {
+      document.querySelectorAll('.panel-leaving').forEach(el => el.classList.remove('panel-leaving'));
+    }, 170);
+  }
+
+  if (S){
+    if (id === 'diag' && !STAR) requestAnimationFrame(() => renderStar());
+    if (id === 'skills' && galaxyRuntime && galaxyRuntime.refit) requestAnimationFrame(() => galaxyRuntime.refit());
+    if (id === 'logic') loadLogic();
+  }
 }
 document.querySelectorAll('.nav-i').forEach(n => n.onclick = () => switchPanel(n.dataset.p));
+document.querySelectorAll('.top-nav .tn-btn').forEach(n => n.onclick = () => switchPanel(n.dataset.p));
+window.addEventListener('resize', () => moveNavPill(true));
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => moveNavPill(true));
+moveNavPill(true);
 if (PTITLE[location.hash.slice(1)]) switchPanel(location.hash.slice(1));
 window.addEventListener('hashchange', () => {
   const id = location.hash.slice(1);

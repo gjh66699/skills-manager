@@ -64,24 +64,8 @@
       ]
     }
   },
-  "revision": 88,
+  "revision": 89,
   "skills": {
-    "agent-browser": {
-      "categories": [
-        "testing",
-        "frontend"
-      ],
-      "categories_auto": false,
-      "content_hash": "873ed082d412d2872d7c960fa1c38b4de6a179a56c95a6481ec4e527f635afb9",
-      "license": "MIT",
-      "license_source": "frontmatter",
-      "upstream": {
-        "ref": "@clawhub_rez0/agent-browser",
-        "type": "skillhub"
-      },
-      "version": "1.0.0",
-      "version_source": "frontmatter"
-    },
     "agent-context-protocol": {
       "categories": [
         "core-orchestration"
@@ -120,22 +104,6 @@
         "工作区",
         "路径规范"
       ]
-    },
-    "agent-reach": {
-      "categories": [
-        "software-engineering"
-      ],
-      "categories_auto": false,
-      "content_hash": "d88a0596ebef9cc77eab3afbc96300fdddb54e25d04d1f002af2e92c76f9efc8",
-      "license": "MIT",
-      "license_source": "github-repo:Panniantong/Agent-Reach",
-      "upstream": {
-        "ref": "https://github.com/Panniantong/Agent-Reach",
-        "type": "git"
-      },
-      "upstream_source": "metadata",
-      "version": "1.6.1",
-      "version_source": "metadata"
     },
     "agnes-image": {
       "categories": [
@@ -217,14 +185,6 @@
       "categories_auto": false,
       "content_hash": "24f6d7d9b51f2361230c1d97a4b83edf49ca32e4212af5afac059e9fd78c7520"
     },
-    "astryx": {
-      "categories": [
-        "frontend",
-        "architecture"
-      ],
-      "categories_auto": false,
-      "content_hash": "d2a72f744fddc2b918c3538e5db73185d671a68db16b965cce68c9acb125feec"
-    },
     "audit-context-building": {
       "categories": [
         "security"
@@ -268,16 +228,6 @@
       "content_hash": "3c8b1afc495bdce0ded08745f953234a15903bb4a7b879f10b7145dabbf3d26b",
       "version": "1.0.0",
       "version_source": "metadata"
-    },
-    "browser-skill": {
-      "categories": [
-        "testing",
-        "frontend"
-      ],
-      "categories_auto": false,
-      "content_hash": "1d4e6fe84d545bb9b300a71f7b2138ef68a72d2b81d664b12477b7e0e77b67f5",
-      "version": "1.0.10",
-      "version_source": "frontmatter"
     },
     "chrome-extensions": {
       "categories": [
@@ -798,15 +748,6 @@
       "content_hash": "fe6a2090fe82ac3b5f44b15f19d6375d4b92f931239c10909e58503f4617fdce",
       "license": "MIT",
       "license_source": "frontmatter"
-    },
-    "hallmark": {
-      "categories": [
-        "frontend"
-      ],
-      "categories_auto": false,
-      "content_hash": "08e71621b13e6b19f24db5b100d50e41f7d2a2650fa5eadf79685c0f1bc1e662",
-      "version": "2.0.0",
-      "version_source": "frontmatter"
     },
     "hf-cli": {
       "categories": [
@@ -2275,6 +2216,6 @@
       "content_hash": "c438bafaa031166c0b8adef6cd77da9931693ff9f5164d2cb3578a49433f2116"
     }
   },
-  "updated": "2026-12-26 15:18:23",
+  "updated": "2026-12-26 17:50:30",
   "version": 1
 }

@@ -330,21 +330,30 @@ def _filter_plan_deny(agent, desired: list[str], cen: list[str]) -> dict:
     if not isinstance(data, dict):
         data = {}
     new = json.loads(json.dumps(data))
+    want_set = set(desired)
     if d == "claude_settings":
-        ov = new.get("skillOverrides") if isinstance(new.get("skillOverrides"), dict) else {}
+        ov = dict(new.get("skillOverrides")) if isinstance(new.get("skillOverrides"), dict) else {}
+        for k in list(ov.keys()):
+            if k in want_set and ov[k] == "off":
+                ov.pop(k, None)   # 重新勾选：去掉旧的 off 覆盖，恢复默认开启
         for n in disable:
             ov[n] = "off"
         new["skillOverrides"] = ov
         summary = f"settings.json skillOverrides 写入 {len(disable)} 条 off"
     elif d == "copilot_settings":
-        cur = set(new.get("disabledSkills") or [])
+        cur = {str(x) for x in (new.get("disabledSkills") or [])}
+        cur -= want_set
         cur.update(disable)
         new["disabledSkills"] = sorted(cur)
         summary = f"settings.json disabledSkills 写入 {len(disable)} 条"
     elif d == "opencode_json":
         perm = new.get("permission") if isinstance(new.get("permission"), dict) else {}
         sk = perm.get("skill") if isinstance(perm.get("skill"), dict) else {}
+        sk = dict(sk)
         sk.setdefault("*", "allow")
+        for k in list(sk.keys()):
+            if k != "*" and k in want_set and sk[k] == "deny":
+                sk.pop(k, None)   # 重新勾选：去掉 deny，回落到 * = allow
         for n in disable:
             sk[n] = "deny"
         perm["skill"] = sk
