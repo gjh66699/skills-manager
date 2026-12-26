@@ -32,6 +32,9 @@
 
   --ease:cubic-bezier(.16,1,.3,1);
   --ease-io:cubic-bezier(.4,0,.2,1);
+  --ease-spring:cubic-bezier(.22,1.3,.36,1);     /* 带一点回弹的 Q 弹曲线 */
+  --ease-pop:cubic-bezier(.2,1.12,.36,1);       /* 展开/弹窗入场 */
+  --ease-ios:cubic-bezier(.32,.72,0,1);         /* iOS 式平滑减速 */
   --dur:.16s;
   --side:228px;
 }
@@ -143,12 +146,13 @@ button{
   font:inherit;font-size:12px;cursor:pointer;border-radius:8px;
   border:1px solid var(--line2);background:var(--s4);color:var(--ink);
   padding:0 12px;height:30px;
-  transition:background var(--dur) var(--ease-io),border-color var(--dur) var(--ease-io),
-             color var(--dur),transform .1s var(--ease);
+  transition:transform .32s var(--ease-spring),background .2s ease,border-color .2s ease,
+             color .2s ease,box-shadow .25s ease;
   display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
+  will-change:transform;
 }
-button:hover{background:#23262b;border-color:var(--line3);color:#fff}
-button:active{transform:scale(.96)}
+button:hover{background:#23262b;border-color:var(--line3);color:#fff;transform:translateY(-1px)}
+button:active{transform:scale(.94);transition-duration:.07s;transition-timing-function:ease-out}
 button:focus-visible{outline:none;box-shadow:0 0 0 2px rgba(255,255,255,.22)}
 button.primary{background:#fff;border-color:#fff;color:#000;font-weight:520}
 button.primary:hover{background:#e6e6e6;border-color:#e6e6e6;color:#000}
@@ -291,8 +295,8 @@ button.sm{padding:0 8px;font-size:11px;height:24px;border-radius:6px}
 
 /* ================= 面板 ================= */
 .panel{display:none;min-width:0}
-.panel.on{display:block;grid-area:1/1;animation:panelIn .26s cubic-bezier(.22,1,.36,1) backwards}
-.panel.panel-leaving{display:block;grid-area:1/1;pointer-events:none;animation:panelOut .15s cubic-bezier(.4,0,1,1) forwards}
+.panel.on{display:block;grid-area:1/1}
+.panel.panel-leaving{display:block;grid-area:1/1;pointer-events:none}
 @keyframes panelIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @keyframes panelOut{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-5px)}}
 @media (prefers-reduced-motion:reduce){.panel.on,.panel.panel-leaving{animation:none}}
@@ -514,6 +518,7 @@ button.sm{padding:0 8px;font-size:11px;height:24px;border-radius:6px}
   z-index:99;display:flex;align-items:center;gap:9px;max-width:520px;
   backdrop-filter:blur(10px);
 }
+#toast{transition:transform .46s var(--ease-spring),opacity .26s ease}
 #toast.show{transform:translateX(-50%) translateY(0) scale(1);opacity:1}
 #toast.ok{border-color:rgba(95,224,168,.34)}
 #toast.bad{border-color:rgba(255,107,107,.34)}
@@ -650,7 +655,8 @@ button.sm{padding:0 8px;font-size:11px;height:24px;border-radius:6px}
   opacity:0;transform:translateY(10px) scale(.975);
   transition:transform .24s cubic-bezier(.22,1,.36,1),opacity .18s ease;
 }
-.mask.on .modal{opacity:1;transform:none}
+.mask.on .modal{opacity:1;transform:none;transition:transform .38s var(--ease-pop),opacity .22s ease}
+.mask:not(.on) .modal{transition:transform .2s cubic-bezier(.4,0,1,1),opacity .17s ease-in}
 @keyframes modalIn{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
 .modal-h{
   padding:15px 20px;border-bottom:1px solid var(--line);
@@ -687,16 +693,24 @@ pre{
 .inp::placeholder{color:var(--ink4)}
 .inp:focus{border-color:var(--line3);background:var(--s3);box-shadow:0 0 0 3px rgba(255,255,255,.05)}
 .seg{
-  display:inline-flex;background:var(--s4);border:1px solid var(--line2);
-  border-radius:8px;padding:2px;gap:2px;
+  position:relative;display:inline-flex;background:var(--s4);border:1px solid var(--line2);
+  border-radius:8px;padding:2px;gap:2px;isolation:isolate;
 }
+.seg-pill{
+  position:absolute;left:0;top:2px;bottom:2px;width:0;border-radius:6px;
+  background:var(--s1);box-shadow:0 2px 8px rgba(0,0,0,.28),inset 0 0 0 1px var(--line2);
+  z-index:0;pointer-events:none;opacity:0;
+  transition:transform .36s var(--ease-spring),width .36s var(--ease-spring),opacity .2s ease;
+}
+.seg-pill.ready{opacity:1}
 .seg button{
-  border:none;background:none;padding:0 12px;border-radius:6px;
-  font-size:11.5px;color:var(--ink2);height:24px;
-  transition:background var(--dur) var(--ease-io),color var(--dur);
+  position:relative;z-index:1;border:none;background:none;padding:0 12px;border-radius:6px;
+  font-size:11.5px;color:var(--ink2);height:24px;transform:none;
+  transition:color .24s ease,background .2s ease;
 }
-.seg button:hover{background:transparent;color:var(--ink)}
-.seg button.on{background:var(--s1);color:#fff;box-shadow:inset 0 0 0 1px var(--line2)}
+.seg button:hover{background:transparent;color:var(--ink);transform:none}
+.seg button:active{transform:scale(.96);transition-duration:.08s}
+.seg button.on{background:transparent;color:#fff;box-shadow:none}
 
 /* agent cards */
 .agrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(390px,1fr));gap:10px}
@@ -732,13 +746,15 @@ pre{
 }
 .sw i::before{
   content:'';position:absolute;width:14px;height:14px;left:2px;top:2px;
-  background:#8a8e96;border-radius:50%;
-  transition:transform .26s var(--ease),background .2s;
+  background:#8a8e96;border-radius:7px;
+  transition:transform .34s var(--ease-spring),background .24s ease,width .24s var(--ease-spring);
 }
-.sw input:checked + i{background:rgba(95,224,168,.2)}
+.sw input:checked + i{background:rgba(95,224,168,.24)}
 .sw input:checked + i::before{transform:translateX(14px);background:var(--ok)}
 .sw:hover i::before{background:#c2c6cc}
 .sw input:checked:hover + i::before{background:#8ff0c4}
+.sw input:active + i::before{width:18px;transition-duration:.12s}
+.sw input:checked:active + i::before{transform:translateX(10px);width:18px}
 
 /* skill picker */
 .skgrid{
@@ -751,6 +767,7 @@ pre{
   cursor:pointer;padding:3px 5px;border-radius:5px;overflow:hidden;
   transition:background var(--dur),color var(--dur);
 }
+.skitem{transition:background .2s ease,color .2s ease,transform .25s var(--ease-spring);border-radius:6px}
 .skitem:hover{background:var(--s3);color:var(--ink)}
 .skitem input{width:12px;height:12px;accent-color:#fff;flex-shrink:0;cursor:pointer}
 .skitem span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -778,7 +795,8 @@ input[type=checkbox]:checked{animation:checkPop .24s var(--ease)}
   transition:border-color var(--dur) var(--ease-io),background var(--dur),
              transform .22s var(--ease);
 }
-.skcard:hover{border-color:var(--line3);background:var(--s3);transform:translateY(-2px)}
+.skcard{transition:border-color .24s ease,background .24s ease,box-shadow .3s ease,transform .34s var(--ease-spring)}
+.skcard:hover{border-color:var(--line3);background:var(--s3);transform:translateY(-3px);box-shadow:0 10px 26px rgba(0,0,0,.32)}
 .skcard .hd{display:flex;align-items:flex-start;gap:8px}
 .skcard .nm{
   flex:1;min-width:0;
@@ -967,7 +985,7 @@ input[type=checkbox]:checked{animation:checkPop .24s var(--ease)}
         <button id="d-galaxy" class="on" onclick="setSkillDisplay('galaxy')">3D 星图</button>
         <button id="d-list" onclick="setSkillDisplay('list')">列表</button>
       </div>
-      <input id="q-skill" class="inp" placeholder="搜索 skill…" oninput="renderSkills()" onkeydown="skillSearchKey(event)">
+      <input id="q-skill" class="inp" placeholder="搜索 skill…" oninput="onSkillSearch()" onkeydown="skillSearchKey(event)">
       <span style="font-size:11.5px;color:var(--ink3)" id="skill-hint"></span>
       <span class="sp"></span>
       <button class="ghost" onclick="askDistribute()">同步 Skill</button>
@@ -1006,6 +1024,125 @@ input[type=checkbox]:checked{animation:checkPop .24s var(--ease)}
 </script>
 <script>
 let S = null, G = null;
+const EASE_SPRING = 'cubic-bezier(.22,1.3,.36,1)';
+const EASE_POP = 'cubic-bezier(.2,1.12,.36,1)';
+const EASE_IOS = 'cubic-bezier(.32,.72,0,1)';
+const REDUCED_MOTION = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function runAnim(el, keyframes, opts){
+  if (!el || !el.animate || REDUCED_MOTION()) return null;
+  return el.animate(keyframes, {fill:'none', ...opts});
+}
+
+/* 动画结束清理双保险：窗口最小化/遮挡导致帧暂停时，定时器也能保证 DOM 不残留锁死状态 */
+function cleanupAfter(el, durationMs, cleanupFn, anim){
+  let done = false;
+  const run = () => { if (done) return; done = true; cleanupFn(); };
+  if (anim){ anim.onfinish = run; anim.oncancel = run; }
+  setTimeout(run, durationMs + 80);
+  return run;
+}
+
+/* 在 DOM 变更前后做布局 FLIP：保留的元素平滑滑向新位置，离开的浮起淡出，新出现的柔和弹入 */
+function flipTransition(container, selector, mutate, opts){
+  const o = opts || {};
+  if (!container || REDUCED_MOTION() || !Element.prototype.animate){ mutate(); return; }
+  const prevRects = new Map();
+  const prevDisplay = new Map();
+  container.querySelectorAll(selector).forEach(el => {
+    prevRects.set(el, el.getBoundingClientRect());
+  });
+
+  mutate();
+
+  // 容器自身高度平滑过渡（消除页面/网格高度突然跳变）
+  if (container !== document.body && o.height !== false){
+    const startH = prevRects.get(container);
+  }
+  const dur = o.duration || 380;
+
+  // 处理同一选择器下仍在的元素：FLIP 位移
+  container.querySelectorAll(selector).forEach(el => {
+    const first = prevRects.get(el);
+    if (!first) return; // 新增元素统一在最后处理
+    const last = el.getBoundingClientRect();
+    if (!last.width && !last.height) return;
+    const dx = first.left - last.left;
+    const dy = first.top - last.top;
+    if (Math.abs(dx) > 1 || Math.abs(dy) > 1){
+      runAnim(el, [
+        {transform: `translate(${dx}px, ${dy}px)`},
+        {transform: 'translate(0px, 0px)'}
+      ], {duration: dur, easing: EASE_IOS});
+    }
+  });
+
+  // 高度变化的区块内部平滑高度（可选传入 heightTargets）
+  if (o.heightElements){
+    o.heightElements.forEach(pair => {
+      const el = pair[0], startH = pair[1];
+      const endH = el.offsetHeight;
+      if (Math.abs(startH - endH) > 2){
+        const a = runAnim(el, [
+          {height: startH + 'px', overflow: 'hidden'},
+          {height: endH + 'px', overflow: 'hidden'}
+        ], {duration: dur, easing: EASE_IOS});
+        if (a) a.onfinish = () => { el.style.height = ''; el.style.overflow = ''; };
+        else el.style.height = '';
+      }
+    });
+  }
+
+  // 新出现的元素（prevRects 中没有）：柔和淡入
+  if (o.animateNew !== false){
+    let idx = 0;
+    container.querySelectorAll(selector).forEach(el => {
+      if (prevRects.has(el)) return;
+      const delay = Math.min(idx++ * 14, 90);
+      runAnim(el, [
+        {opacity: 0, transform: 'translateY(10px) scale(.985)'},
+        {opacity: 1, transform: 'translateY(0px) scale(1)'}
+      ], {duration: 360, easing: EASE_POP, delay});
+    });
+  }
+}
+
+/* 单元素高度平滑展开/折叠（用于卡片 body 替换内容） */
+function morphElementHeight(el, mutate, duration = 380){
+  if (!el || REDUCED_MOTION()){ mutate(); return; }
+  const startH = el.getBoundingClientRect().height;
+  mutate();
+  const endH = el.getBoundingClientRect().height;
+  if (Math.abs(startH - endH) < 2) return;
+  const a = runAnim(el, [
+    {height: startH + 'px', overflow: 'hidden'},
+    {height: endH + 'px', overflow: 'hidden'}
+  ], {duration, easing: EASE_IOS});
+  if (a){
+    a.onfinish = () => { el.style.height = ''; el.style.overflow = ''; };
+    a.oncancel = () => { el.style.height = ''; el.style.overflow = ''; };
+  }
+}
+
+/* 分段按钮滑动高亮胶囊 */
+function segSyncPills(instant){
+  document.querySelectorAll('.seg').forEach(seg => {
+    let pill = seg.querySelector('.seg-pill');
+    if (!pill){
+      pill = document.createElement('div');
+      pill.className = 'seg-pill';
+      seg.prepend(pill);
+    }
+    const cur = seg.querySelector('button.on');
+    if (!cur || !seg.offsetParent) return;
+    if (instant) pill.style.transition = 'none';
+    pill.style.width = cur.offsetWidth + 'px';
+    pill.style.transform = `translateX(${cur.offsetLeft}px)`;
+    if (instant){ void pill.offsetWidth; pill.style.transition = ''; }
+    pill.classList.add('ready');
+  });
+}
+
 let curPanelId = 'diag';
 const dirtyPanels = new Set();
 const $ = s => document.querySelector(s);
@@ -1741,24 +1878,152 @@ const expandedAgents = new Set();
 function destroyGalaxy(){
   if (galaxyRuntime){ galaxyRuntime.dispose(); galaxyRuntime = null; }
 }
-function setSkillView(v){
+function animateSkillsSwap(){
+  const host = $('#skills-body');
+  const outer = host ? host.parentElement : null;
+  const startH = outer ? outer.offsetHeight : 0;
   destroyGalaxy();
+  renderSkills();
+  segSyncPills();
+  // 视图切换入场：容器高度平滑过渡 + 内容柔和弹入
+  if (host && !REDUCED_MOTION()){
+    if (skillView === 'agent' || skillDisplay === 'list'){
+      const cards = host.querySelectorAll(skillView === 'agent' ? '.acard' : '.skcard');
+      cards.forEach((el, i) => {
+        runAnim(el, [
+          {opacity: 0, transform: 'translateY(14px) scale(.985)'},
+          {opacity: 1, transform: 'translateY(0px) scale(1)'}
+        ], {duration: 380, easing: EASE_POP, delay: Math.min(i * 14, 160)});
+      });
+    }else{
+      const gx = host.querySelector('.galaxy');
+      if (gx) runAnim(gx, [
+        {opacity: 0, transform: 'scale(.975)'},
+        {opacity: 1, transform: 'scale(1)'}
+      ], {duration: 420, easing: EASE_IOS});
+    }
+  }
+  if (outer && startH){
+    const endH = outer.offsetHeight;
+    if (endH > 0 && Math.abs(endH - startH) > 6){
+      runAnim(outer, [
+        {height: startH + 'px', overflow: 'hidden'},
+        {height: endH + 'px', overflow: 'hidden'}
+      ], {duration: 400, easing: EASE_IOS});
+    }
+  }
+}
+
+function setSkillView(v){
+  if (skillView === v) return;
   skillView = v;
   $('#v-skill').classList.toggle('on', v === 'skill');
   $('#v-agent').classList.toggle('on', v === 'agent');
-  $('#skill-display-switch').style.display = v === 'skill' ? '' : 'none';
-  renderSkills();
+  $('#skill-display-switch').style.visibility = v === 'skill' ? 'visible' : 'hidden';
+  $('#skill-display-switch').style.pointerEvents = v === 'skill' ? '' : 'none';
+  segSyncPills();
+  animateSkillsSwap();
 }
 function setSkillDisplay(v){
-  destroyGalaxy();
+  if (skillDisplay === v) return;
   skillDisplay = v;
   $('#d-galaxy').classList.toggle('on', v === 'galaxy');
   $('#d-list').classList.toggle('on', v === 'list');
-  renderSkills();
+  segSyncPills();
+  animateSkillsSwap();
 }
-function galaxyReset(){ if (galaxyRuntime) galaxyRuntime.reset(); }
-function galaxyNextMatch(){ if (galaxyRuntime) galaxyRuntime.nextMatch(); }
-function galaxyUnfocus(){ if (galaxyRuntime) galaxyRuntime.focus(-1); }
+
+/* 列表视图搜索实时过滤：不重建 DOM，已存在卡片 FLIP 平滑让位，离开的浮起缩小淡出 */
+let skillSearchTimer = null;
+function onSkillSearch(){
+  clearTimeout(skillSearchTimer);
+  skillSearchTimer = setTimeout(() => filterSkillsLive($('#q-skill').value || ''), 60);
+}
+
+function filterSkillsLive(query){
+  const q = query.trim().toLowerCase();
+  if (skillView !== 'skill' || skillDisplay !== 'list' || !document.querySelector('#skills-body .skgrid2')){
+    renderSkills();
+    return;
+  }
+  const host = $('#skills-body');
+  // 1) 先捕获所有卡片与分组旧位置
+  const oldRects = new Map();
+  host.querySelectorAll('.skcard, .sect').forEach(el => oldRects.set(el, el.getBoundingClientRect()));
+
+  const leavingGhosts = [];
+  const entering = [];
+  const keepNames = new Set();
+
+  // 2) 先记录离场克隆体（在原位置固定淡出后销毁），原节点只隐藏不销毁
+  host.querySelectorAll('.skcard').forEach(card => {
+    const nm = (card.dataset.n || '').toLowerCase();
+    const match = !q || nm.includes(q);
+    const wasHidden = card.style.display === 'none';
+    if (match){
+      keepNames.add(card.dataset.n);
+      if (wasHidden){ card.style.display = ''; entering.push(card); }
+    }else{
+      if (!wasHidden){
+        leavingGhosts.push({el: card.cloneNode(true), r: card.getBoundingClientRect()});
+        card.style.display = 'none';
+      }
+    }
+  });
+
+  host.querySelectorAll('.sect').forEach(sect => {
+    const visInSect = [...sect.querySelectorAll('.skcard')].filter(c => c.style.display !== 'none').length;
+    const cntChip = sect.querySelector('.sect-h .chip');
+    if (cntChip) cntChip.textContent = visInSect;
+    sect.style.display = visInSect > 0 ? '' : 'none';
+  });
+
+  // 3) 离场克隆体原位淡出缩小并销毁（不影响原 DOM 结构）
+  leavingGhosts.forEach(({el, r}) => {
+    el.style.position = 'fixed';
+    el.style.left = r.left + 'px';
+    el.style.top = r.top + 'px';
+    el.style.width = r.width + 'px';
+    el.style.margin = '0';
+    el.style.pointerEvents = 'none';
+    el.style.zIndex = '5';
+    document.body.appendChild(el);
+    const a = runAnim(el, [
+      {opacity: 1, transform: 'scale(1)'},
+      {opacity: 0, transform: 'scale(.92)'}
+    ], {duration: 180, easing: 'ease-out'});
+    cleanupAfter(el, 180, () => { if (el.parentNode) el.remove(); }, a);
+  });
+
+  // 4) 保留元素 FLIP 平滑滑向新位置
+  host.querySelectorAll('.skcard, .sect').forEach(el => {
+    if (!oldRects.has(el) || el.style.display === 'none') return;
+    const first = oldRects.get(el);
+    const last = el.getBoundingClientRect();
+    if (!last.width && !last.height) return;
+    const dx = first.left - last.left, dy = first.top - last.top;
+    if (Math.abs(dx) > 1 || Math.abs(dy) > 1){
+      runAnim(el, [
+        {transform: `translate(${dx}px, ${dy}px)`},
+        {transform: 'translate(0px, 0px)'}
+      ], {duration: 380, easing: EASE_IOS});
+    }
+  });
+
+  // 5) 新出现的元素弹性缩放淡入
+  entering.forEach((el, i) => {
+    runAnim(el, [
+      {opacity: 0, transform: 'scale(.94)'},
+      {opacity: 1, transform: 'scale(1)'}
+    ], {duration: 320, easing: EASE_POP, delay: Math.min(i * 10, 80)});
+  });
+
+  const totalNames = new Set(S.mounts.map(m => m.name)).size;
+  $('#skill-hint').textContent = q
+    ? `搜索「${query.trim()}」· 命中 ${keepNames.size} 个`
+    : `${totalNames} 个不同 skill · ${S.mounts.length} 个挂载点`;
+}
+
 function skillSearchKey(e){
   if (e.key === 'Enter'){ if (galaxyRuntime) galaxyRuntime.nextMatch(); }
   else if (e.key === 'Escape'){ e.target.value = ''; renderSkills(); if (galaxyRuntime) galaxyRuntime.focus(-1); }
@@ -2559,7 +2824,7 @@ function renderSkills(){
         // 名字里 __ 之后的包名弱化显示，减少视觉噪音
         const [base, pkg] = n.split('__');
         const nmHtml = pkg ? `${esc(base)}<span class="u">__${esc(pkg)}</span>` : esc(base);
-        return `<div class="skcard ${cls}">
+        return `<div class="skcard ${cls}" data-n="${esc(n)}">
           <div class="hd">
             <div class="nm">${nmHtml}</div>
             <span class="cnt" title="挂载到 ${ms.length} 个 agent">${ms.length}</span>
@@ -2627,6 +2892,7 @@ function renderByAgent(){
   $('#skills-body').innerHTML = agents.length
     ? `<div class="agrid">${agents.map(agentCardHtml).join('')}</div>`
     : `<div class="empty">没有检测到 agent</div>`;
+  segSyncPills();
 }
 
 function refreshAgentCard(id){
@@ -2722,7 +2988,66 @@ function agentCardHtml(a){
 function toggleEdit(id){
   if (expandedAgents.has(id)) expandedAgents.delete(id);
   else expandedAgents.add(id);
-  refreshAgentCard(id);
+  const card = document.querySelector(`.acard[data-aid="${CSS.escape(id)}"]`);
+  if (!card || !S){ renderByAgent(); return; }
+  const a = (S.agents || []).find(x => x.id === id);
+  if (!a){ refreshAgentCard(id); return; }
+  const bodyEl = card.querySelector('.acard-b');
+  const grid = card.parentElement;
+  const startH = bodyEl ? bodyEl.getBoundingClientRect().height : 0;
+
+  // 记录所有兄弟卡片当前位置
+  const rects = new Map();
+  if (grid) grid.querySelectorAll('.acard').forEach(c => rects.set(c, c.getBoundingClientRect()));
+
+  // 只换卡片身体，不动卡片头和整卡 DOM
+  const tmp = document.createElement('div');
+  tmp.innerHTML = agentCardHtml(a);
+  const newCard = tmp.firstElementChild;
+  const newBody = newCard.querySelector('.acard-b');
+  if (bodyEl && newBody){
+    bodyEl.innerHTML = newBody.innerHTML;
+    card.classList.toggle('editing', expandedAgents.has(id));
+    card.classList.toggle('off', !a.enabled);
+  }else{
+    card.replaceWith(newCard);
+  }
+
+  // body 高度平滑展开/收起
+  const curBody = card.querySelector('.acard-b');
+  if (curBody && startH){
+    const endH = curBody.getBoundingClientRect().height;
+    if (Math.abs(endH - startH) > 2){
+      const ha = runAnim(curBody, [
+        {height: startH + 'px', overflow: 'hidden'},
+        {height: endH + 'px', overflow: 'hidden'}
+      ], {duration: 400, easing: EASE_IOS});
+      cleanupAfter(curBody, 400, () => { curBody.style.height = ''; curBody.style.overflow = ''; }, ha);
+    }
+    if (expandedAgents.has(id)){
+      const skg = curBody.querySelector('.skgrid');
+      if (skg) runAnim(skg, [
+        {opacity: 0, transform: 'translateY(8px)'},
+        {opacity: 1, transform: 'translateY(0px)'}
+      ], {duration: 320, easing: EASE_IOS, delay: 50});
+    }
+  }
+
+  // 兄弟卡片平滑让位（FLIP）
+  if (grid){
+    grid.querySelectorAll('.acard').forEach(c => {
+      const first = rects.get(c);
+      if (!first) return;
+      const last = c.getBoundingClientRect();
+      const dx = first.left - last.left, dy = first.top - last.top;
+      if (Math.abs(dx) > 1 || Math.abs(dy) > 1){
+        runAnim(c, [
+          {transform: `translate(${dx}px, ${dy}px)`},
+          {transform: 'translate(0px, 0px)'}
+        ], {duration: 420, easing: EASE_IOS});
+      }
+    });
+  }
 }
 
 function pickAll(id, v){
@@ -4020,6 +4345,7 @@ function switchPanel(id){
   document.querySelectorAll('.top-nav .tn-btn').forEach(x => x.classList.toggle('on', x.dataset.p === id));
   moveNavPill();
   $('#ptitle').textContent = PTITLE[id] || id;
+  runAnim($('#ptitle'), [{opacity: 0, transform: 'translateY(5px)'}, {opacity: 1, transform: 'translateY(0px)'}], {duration: 280, easing: EASE_IOS});
 
   const next = document.getElementById('p-' + id);
   const prev = document.querySelector('.panel.on');
@@ -4031,12 +4357,42 @@ function switchPanel(id){
     next.classList.add('on');
   }else{
     if (S && dirtyPanels.has(id)){ renderPanel(id); dirtyPanels.delete(id); }
-    if (prev){ prev.classList.remove('on'); prev.classList.add('panel-leaving'); }
+    const contentEl = next.parentElement;
+    const startH = contentEl ? contentEl.offsetHeight : 0;
+    const animOut = prev ? prev._leaveAnim : null;
+    if (animOut){ animOut.cancel(); prev._leaveAnim = null; prev.style.opacity = '0'; prev.style.display = 'none'; prev.classList.remove('on', 'panel-leaving'); }
+
+    if (prev){
+      prev.classList.remove('on');
+      prev.classList.add('panel-leaving');
+      const outAnim = runAnim(prev, [
+        {opacity: 1, transform: 'translateY(0px) scale(1)'},
+        {opacity: 0, transform: 'translateY(-10px) scale(.985)'}
+      ], {duration: 200, easing: 'cubic-bezier(.4,0,1,1)'});
+      prev._leaveAnim = outAnim;
+      cleanupAfter(prev, 200, () => {
+        prev._leaveAnim = null;
+        prev.classList.remove('panel-leaving');
+        prev.style.opacity = ''; prev.style.transform = '';
+      }, outAnim);
+    }
     next.classList.add('on');
     window.scrollTo(0, 0);
-    panelSwitchTimer = setTimeout(() => {
-      document.querySelectorAll('.panel-leaving').forEach(el => el.classList.remove('panel-leaving'));
-    }, 170);
+    runAnim(next, [
+      {opacity: 0, transform: 'translateY(16px) scale(.988)'},
+      {opacity: 1, transform: 'translateY(0px) scale(1)'}
+    ], {duration: 400, easing: EASE_POP});
+
+    // 新旧面板高度不一致时容器高度平滑过渡
+    if (contentEl && startH){
+      const endH = contentEl.offsetHeight;
+      if (Math.abs(endH - startH) > 4){
+        runAnim(contentEl, [
+          {height: startH + 'px', overflow: 'hidden'},
+          {height: endH + 'px', overflow: 'hidden'}
+        ], {duration: 380, easing: EASE_IOS});
+      }
+    }
   }
 
   if (S){
@@ -4047,9 +4403,11 @@ function switchPanel(id){
 }
 document.querySelectorAll('.nav-i').forEach(n => n.onclick = () => switchPanel(n.dataset.p));
 document.querySelectorAll('.top-nav .tn-btn').forEach(n => n.onclick = () => switchPanel(n.dataset.p));
-window.addEventListener('resize', () => moveNavPill(true));
+window.addEventListener('resize', () => { moveNavPill(true); segSyncPills(true); });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => moveNavPill(true));
 moveNavPill(true);
+segSyncPills(true);
+requestAnimationFrame(() => segSyncPills(true));
 if (PTITLE[location.hash.slice(1)]) switchPanel(location.hash.slice(1));
 window.addEventListener('hashchange', () => {
   const id = location.hash.slice(1);
