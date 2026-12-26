@@ -2885,10 +2885,10 @@ function renderSkills(){
             <span class="dot"></span>
             <span class="skstat-txt">${countEffectiveMounts(n)}/${S.stats.agents} 个 Agent</span>
             ${inC ? `
-              <button class="sm ghost act" title="挂载到所有启用的 Agent（也可在右侧选择指定 Agent）"
-                onclick='mountSkillAllEnabled(${JSON.stringify(n).replace(/'/g,"&#39;")})'>一键挂载</button>
+              <button class="sm ghost act" title="选择要挂载的 Agent（默认勾选还没挂载的启用 Agent）"
+                onclick='openMountModal(${JSON.stringify(n).replace(/'/g,"&#39;")}, "mount")'>挂载 / 选 Agent</button>
               <button class="sm primary act" title="选择要取消挂载的 Agent，或一键取消全部挂载"
-                onclick='openMountModal(${JSON.stringify(n).replace(/'/g,"&#39;")})'>取消挂载 / 选 Agent</button>
+                onclick='openMountModal(${JSON.stringify(n).replace(/'/g,"&#39;")}, "unmount")'>取消挂载 / 选 Agent</button>
             ` : `<button class="sm ghost act" onclick='openMountModal(${JSON.stringify(n).replace(/'/g,"&#39;")})'>查看挂载</button>`}
           </div>
         </div>`;
@@ -2938,10 +2938,16 @@ function skillAgentStates(name){
 
 window.MOUNT_MODAL = null;   // {name, selected:Set, filterText:'', tab:'all', busy:false}
 
-function openMountModal(name){
+function openMountModal(name, mode){
+  const states = skillAgentStates(name);
+  const mountMode = mode === 'mount';
+  const picked = mountMode
+    ? states.filter(x => !x.mounted && x.enabled).map(x => x.id)   // 挂载模式：默认勾选还没挂载的启用 Agent
+    : states.filter(x => x.mounted).map(x => x.id);                 // 取消挂载模式：默认勾选已挂载的
   window.MOUNT_MODAL = {
-    name, filterText: '', tab: 'all', busy: false,
-    selected: new Set(skillAgentStates(name).filter(x => x.mounted).map(x => x.id))
+    name, mode: mountMode ? 'mount' : 'unmount',
+    filterText: '', tab: 'all', busy: false,
+    selected: new Set(picked)
   };
   renderMountModalShell();
   renderMountModalList();
@@ -2955,17 +2961,18 @@ function renderMountModalShell(){
   openModal(`挂载管理 · ${m.name}`, `
     <div style="font-size:12.5px;color:var(--ink2);margin-bottom:12px;line-height:1.6">
       当前 <b style="color:var(--ink)" id="mm-mounted-cnt">${mountedCnt}</b> / ${states.length} 个 Agent 挂载了这个 skill。
-      <b>取消挂载只会断开挂载（摘链接或改原生过滤），不会删除中心库里的 skill 文件</b>，随时可以重新挂载回来。
+      <b>挂载 / 取消挂载都只动链接或原生过滤，不会删除中心库里的 skill 文件</b>，随时可以改回来。
+      <span style="color:var(--ink3)">${m.mode === 'mount' ? '已默认勾选还没挂载的启用 Agent，可以按需增删勾选后点「挂载勾选的 Agent」。' : '已默认勾选当前已挂载的 Agent，取消勾选想保留的，再点「取消挂载勾选的 Agent」。'}</span>
     </div>
     <div class="mt-bar">
-      <button class="sm primary" onclick="mountModalQuickAll(true)">一键全部挂载</button>
-      <button class="sm" onclick="mountModalQuickAll(false)">一键全部取消挂载</button>
-      <button class="sm ghost" onclick="mountModalEnabledOnly()">只挂到启用的 Agent</button>
+      <button class="sm primary" id="mm-pick-mount-btn" onclick="mountModalApplySelected(true)">挂载勾选的 Agent</button>
+      <button class="sm" id="mm-pick-unmount-btn" onclick="mountModalApplySelected(false)">取消挂载勾选的 Agent</button>
     </div>
     <div class="mt-bar" style="margin-bottom:8px;padding-top:8px;border-top:1px solid var(--line)">
-      <span style="font-size:12px;color:var(--ink3)">按 Agent 精确操作：</span>
-      <button class="sm primary" onclick="mountModalApplySelected(true)">挂载勾选的 Agent</button>
-      <button class="sm" onclick="mountModalApplySelected(false)">取消挂载勾选的 Agent</button>
+      <span style="font-size:12px;color:var(--ink3)">快捷批量：</span>
+      <button class="sm ghost" onclick="mountModalQuickAll(true)">一键全部挂载（${states.length} 个）</button>
+      <button class="sm ghost" onclick="mountModalQuickAll(false)">一键全部取消挂载</button>
+      <button class="sm ghost" onclick="mountModalEnabledOnly()">挂到所有启用 Agent</button>
     </div>
     <input class="mt-search" id="mm-search" placeholder="搜索 Agent 名字（如 workbuddy / codex）…" value="${esc(m.filterText)}" oninput="onMountModalSearch(this.value)">
     <div class="mt-chips">
@@ -3032,6 +3039,13 @@ function renderMountModalList(){
       <span class="st"><span class="chip ${s.mounted ? 'ok' : ''}" style="font-size:10.5px;padding:0 6px">${s.mounted ? '已挂载' : '未挂载'}</span> ${esc(s.mode)}</span>
     </div>`).join('') : '<div class="empty" style="padding:18px">没有匹配的 Agent</div>';
   box.scrollTop = prevScroll;
+  const nSel = m.selected.size;
+  const bm = document.getElementById('mm-pick-mount-btn');
+  const bu = document.getElementById('mm-pick-unmount-btn');
+  if (bm) bm.textContent = `挂载勾选的 Agent (${nSel})`;
+  if (bu) bu.textContent = `取消挂载勾选的 Agent (${nSel})`;
+  if (bm) bm.disabled = nSel === 0;
+  if (bu) bu.disabled = nSel === 0;
 }
 function toggleMountModalPick(id){
   const m = window.MOUNT_MODAL;
@@ -3086,12 +3100,6 @@ function refreshSkillCountBadges(name){
   }
   const statTxt = document.querySelector(`.skcard[data-n="${CSS.escape(name)}"] .skstat-txt`);
   if (statTxt) statTxt.textContent = `${n}/${S.stats.agents} 个 Agent`;
-}
-
-/* 列表卡片上的「一键挂载」：挂到全部启用的 Agent（或如果已全挂到启用的，补齐剩余全部？保持一致：挂到全部启用 Agent） */
-async function mountSkillAllEnabled(name){
-  toast('ok', `正在给所有启用的 Agent 挂载 ${name}…`);
-  return await runBatchMount(name, true, 'enabled');
 }
 
 async function mountModalQuickAll(mountFlag){
